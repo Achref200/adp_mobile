@@ -10,6 +10,9 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications relies on java.time APIs -> core library
+        // desugaring is required for the app to build.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -46,4 +49,10 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // flutter_local_notifications relies on java.time APIs -> core library
+    // desugaring is required for the app to build.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
