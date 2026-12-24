@@ -30,3 +30,6 @@ backend/database
 /store
 assets/brand/source
 /config
+# Of the builds, only the website
+/build/*
+!/build/web
