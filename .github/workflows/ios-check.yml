@@ -1,0 +1,34 @@
+# Compiles the iPhone app on a GitHub Mac, unsigned: it proves the app builds with the Xcode Apple asks for.
+# It publishes nothing and needs no secret. Start it from the Actions tab, or by pushing a branch named ios-check.
+name: ADP iPhone build check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios-check]
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.2
+      - run: node scripts/stores.mjs
+      - run: xcodebuild -version
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign --dart-define-from-file=config/app.example.json
+      - name: Check what ended up in the app
+        run: |
+          app=build/ios/iphoneos/Runner.app
+          plutil -extract CFBundleIdentifier raw "$app/Info.plist"
+          plutil -extract NSCameraUsageDescription raw "$app/Info.plist"
+          plutil -extract NSPhotoLibraryUsageDescription raw "$app/Info.plist"
+          plutil -p "$app/Info.plist" | grep -A12 CFBundleURLTypes
+          test -f "$app/PrivacyInfo.xcprivacy"

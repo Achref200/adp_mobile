@@ -1,16 +1,6 @@
-import { env } from '../config/env.js';
-import { PaymentReconciliationService } from '../services/payment-reconciliation.js';
-const worker = new PaymentReconciliationService();
-async function run() {
-    try {
-        const processed = await worker.reconcilePendingWebhooks();
-        if (processed > 0)
-            console.info(`Payment reconciliation inspected ${processed} event(s).`);
-    }
-    catch (error) {
-        console.error('Payment reconciliation cycle failed.', error);
-    }
-}
+import { reconcilePending } from '../services/payments.js';
+// Optional, for a host that can keep a process running. On Vercel the app itself,
+// the HelloAsso notifications and the admin button cover the same need.
+const run = () => reconcilePending().then(({ checked }) => checked && console.info(`Checked ${checked} payment(s).`), console.error);
 await run();
 setInterval(run, 60_000);
-console.info(`ADP payment worker started in ${env.HELLOASSO_ENVIRONMENT} mode.`);

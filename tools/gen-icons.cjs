@@ -1,62 +1,46 @@
-// One-off generator: builds all app/PWA/launcher icons from Downloads/logo-adp.png
-const path = require('path');
-const fs = require('fs');
+// Every icon of the app, drawn from one vector: assets/brand/source/logo.svg
+//   node tools/gen-icons.cjs
+const fs = require('fs'), path = require('path');
 const { createCanvas, loadImage } = require('canvas');
+const root = path.join(__dirname, '..');
+const svg = fs.readFileSync(path.join(root, 'assets/brand/source/logo.svg'), 'utf8');
 
-const SRC = 'C:/Users/Team_2/Downloads/logo-adp.png';
-const ROOT = process.cwd();
-const BG = '#FBF9F5'; // app cream background
-
-async function makeIcon(size, outPath, { bg = BG, scale = 0.78 } = {}) {
-  const img = await loadImage(SRC);
-  const canvas = createCanvas(size, size);
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, size, size);
-  // Fit logo inside square, preserving aspect ratio
-  const maxW = size * scale;
-  const maxH = size * scale;
-  const ratio = Math.min(maxW / img.width, maxH / img.height);
-  const w = img.width * ratio;
-  const h = img.height * ratio;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-  fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  fs.writeFileSync(outPath, canvas.toBuffer('image/png'));
-  console.log('wrote', path.relative(ROOT, outPath), size + 'x' + size);
+/** `height` is the share of the square the logo takes. `flat` gives the one-colour version Android asks for. */
+async function icon(file, size, { height = 0.72, ground = '#FFFFFF', flat, width = size } = {}) {
+  let source = svg.replace('<svg ', `<svg width="${Math.round(size * height * 666 / 846)}" height="${Math.round(size * height)}" `);
+  if (flat) source = source.replace(/url\(#[bg]\)/g, flat);
+  const image = await loadImage(Buffer.from(source));
+  const canvas = createCanvas(width, size), context = canvas.getContext('2d', { alpha: !ground });
+  if (ground) { context.fillStyle = ground; context.fillRect(0, 0, width, size); }
+  context.drawImage(image, (width - image.width) / 2, (size - image.height) / 2);
+  const target = path.join(root, file);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  // The App Store refuses an icon with transparency, even unused.
+  fs.writeFileSync(target, ground ? canvas.toBuffer('image/png', { compressionLevel: 9 }) : canvas.toBuffer());
 }
 
-async function main() {
-  const web = (f) => path.join(ROOT, 'web', f);
-  const android = (dpi, s) => path.join(ROOT, `android/app/src/main/res/mipmap-${dpi}`, 'ic_launcher.png');
-
-  // Web / PWA icons
-  await makeIcon(192, web('icons/Icon-192.png'));
-  await makeIcon(512, web('icons/Icon-512.png'));
-  await makeIcon(1024, web('icons/Icon-1024.png'));
-  await makeIcon(192, web('icons/Icon-maskable-192.png'), { scale: 0.6 });
-  await makeIcon(512, web('icons/Icon-maskable-512.png'), { scale: 0.6 });
-  await makeIcon(192, web('icons/logo-192.png'));
-  await makeIcon(512, web('icons/logo-512.png'));
-  await makeIcon(192, web('icons/masked-icon-192.png'), { scale: 0.6 });
-  await makeIcon(512, web('icons/masked-icon-512.png'), { scale: 0.6 });
-  await makeIcon(180, web('icons/apple-icon-180.png'));
-  await makeIcon(512, web('icons/apple-icon.png'));
-  await makeIcon(32, web('favicon.png'), { scale: 0.9 });
-
-  // Android launcher icons
-  await makeIcon(48, android('mdpi'));
-  await makeIcon(72, android('hdpi'));
-  await makeIcon(96, android('xhdpi'));
-  await makeIcon(144, android('xxhdpi'));
-  await makeIcon(192, android('xxxhdpi'));
-
-  // Flutter asset used inside the app (original file, untouched)
-  const assetDir = path.join(ROOT, 'assets', 'brand');
-  fs.mkdirSync(assetDir, { recursive: true });
-  fs.copyFileSync(SRC, path.join(assetDir, 'logo_adp.png'));
-  console.log('wrote assets/brand/logo_adp.png (original)');
-}
-
-main().catch((e) => { console.error(e); process.exit(1); });
+(async () => {
+  const ios = 'ios/Runner/Assets.xcassets/';
+  for (const entry of JSON.parse(fs.readFileSync(path.join(root, ios, 'AppIcon.appiconset/Contents.json'), 'utf8')).images) {
+    await icon(`${ios}AppIcon.appiconset/${entry.filename}`, Math.round(parseFloat(entry.size) * parseInt(entry.scale, 10)));
+  }
+  for (const scale of [1, 2, 3]) await icon(`${ios}LaunchImage.imageset/LaunchImage${scale === 1 ? '' : `@${scale}x`}.png`, 120 * scale, { height: 1, ground: null });
+  for (const [density, scale] of Object.entries({ mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 })) {
+    const res = `android/app/src/main/res/mipmap-${density}/`;
+    await icon(`${res}ic_launcher.png`, 48 * scale);
+    // Adaptive icon: only the middle 66 of 108 units are always visible.
+    await icon(`${res}ic_launcher_foreground.png`, 108 * scale, { height: 0.5, ground: null });
+    await icon(`${res}ic_launcher_monochrome.png`, 108 * scale, { height: 0.5, ground: null, flat: '#000000' });
+    await icon(`android/app/src/main/res/drawable-${density}/launch_logo.png`, 110 * scale, { height: 1, ground: null });
+    await icon(`android/app/src/main/res/drawable-${density}/ic_notification.png`, 24 * scale, { height: 0.96, ground: null, flat: '#FFFFFF' });
+  }
+  for (const size of [192, 512, 1024]) await icon(`web/icons/Icon-${size}.png`, size);
+  for (const size of [192, 512]) await icon(`web/icons/Icon-maskable-${size}.png`, size, { height: 0.56 });
+  await icon('web/icons/apple-icon-180.png', 180);
+  await icon('web/favicon.png', 32, { height: 0.94, ground: null });
+  await icon('assets/brand/logo_adp.png', 512, { height: 1, ground: null, width: 403 });
+  await icon('store/icon-1024.png', 1024);
+  await icon('store/icon-512.png', 512);
+  await icon('store/feature-graphic-1024x500.png', 500, { height: 0.62, width: 1024 });
+  console.log('Icons written.');
+})();

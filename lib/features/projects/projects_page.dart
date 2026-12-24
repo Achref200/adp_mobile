@@ -1,348 +1,195 @@
-import 'package:adp_mobile/core/design/adp_theme.dart';
-import 'package:adp_mobile/core/widgets/app_states.dart';
-import 'package:adp_mobile/features/projects/presentation/projects_cubit.dart';
-import 'package:adp_mobile/features/shared/domain/models.dart';
+import 'package:adp_mobile/core/design/glass.dart';
+import 'package:adp_mobile/core/design/components.dart';
+import 'package:adp_mobile/core/design/cover.dart';
+import 'package:adp_mobile/core/design/motion.dart';
+import 'package:adp_mobile/core/design/tokens.dart';
+import 'package:adp_mobile/core/format.dart';
+import 'package:adp_mobile/data/models.dart';
+import 'package:adp_mobile/features/news/news_page.dart';
+import 'package:adp_mobile/features/news/share.dart';
+import 'package:adp_mobile/state/app_cubits.dart';
+import 'package:adp_mobile/state/load_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 class ProjectsPage extends StatefulWidget {
   const ProjectsPage({super.key});
-
   @override
   State<ProjectsPage> createState() => _ProjectsPageState();
 }
 
 class _ProjectsPageState extends State<ProjectsPage> {
-  String _selectedCategory = 'Tous';
-  final _categories = const ['Tous', 'Patrimoine', 'Écologie', 'Éducation', 'Économie'];
+  String? _stage;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        extendBodyBehindAppBar: true, appBar: AdpBar(large: true, title: const Text('Projets')),
+        body: BlocBuilder<ProjectsCubit, Loaded<List<Project>>>(
+          builder: (context, state) {
+            final stages = {for (final project in state.data ?? const <Project>[]) project.stage};
+            return PageList(onRefresh: context.read<ProjectsCubit>().load, children: [
+        const PageTitle('Projets'),
+              if (stages.length > 1) FilterRow(options: {for (final entry in stageLabels.entries) if (stages.contains(entry.key)) entry.key: entry.value}, value: _stage, onChanged: (value) => setState(() => _stage = value)),
+              LoadView(state, retry: context.read<ProjectsCubit>().load, skeleton: const Skeleton(height: 260, count: 3),
+                  empty: const Blank(title: 'Bientôt ici', text: 'Les projets de l’association apparaîtront dès leur publication.'),
+                  builder: (projects) => Column(children: [
+                        for (final (index, project) in projects.where((project) => _stage == null || project.stage == _stage).indexed) Padding(key: ValueKey(project.id), padding: const EdgeInsets.only(bottom: Gap.xxl), child: Reveal(index: index, child: ProjectCard(project))),
+                      ])),
+            ]);
+          },
+        ),
+      );
+}
 
+/// "Tout" and one chip per value. Choosing the selected chip again shows everything.
+class FilterRow extends StatelessWidget {
+  const FilterRow({super.key, required this.options, required this.value, required this.onChanged, this.all = 'Tout'});
+  final Map<String, String> options;
+  final String? value;
+  final String? all;
+  final ValueChanged<String?> onChanged;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: Gap.l),
+        child: Wrap(spacing: Gap.s, runSpacing: Gap.xs, children: [
+          if (all != null) ChoiceChip(label: Text(all!), selected: value == null, onSelected: (_) => onChanged(null)),
+          for (final entry in options.entries) ChoiceChip(label: Text(entry.value), selected: value == entry.key, onSelected: (on) { Haptic.tap(); onChanged(on || all == null ? entry.key : null); }),
+        ]),
+      );
+}
+
+class ProjectCard extends StatelessWidget {
+  const ProjectCard(this.project, {super.key});
+  final Project project;
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: () => context.push('/projects/${project.id}'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Cover(url: project.cover, seed: project.title),
+          const SizedBox(height: Gap.m),
+          Text(project.title, style: context.t.titleLarge),
+          const SizedBox(height: Gap.xs),
+          Text(project.summary, style: context.t.bodyMedium!.copyWith(color: context.c.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: Gap.m),
+          Progress(project),
+        ]),
+      );
+}
+
+/// How far the project is, in the words the team uses. Nothing is shown when nothing is known.
+class Progress extends StatelessWidget {
+  const Progress(this.project, {super.key});
+  final Project project;
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AdpColors.canvas,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text('Projets Citoyens'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: AdpColors.surface,
-                shape: BoxShape.circle,
-                border: Border.all(color: AdpColors.ink.withValues(alpha: 0.08)),
-                boxShadow: [
-                  BoxShadow(
-                    color: AdpColors.ink.withValues(alpha: 0.04),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: IconButton(
-                tooltip: 'Faire un don',
-                padding: EdgeInsets.zero,
-                icon: const Icon(Icons.favorite_rounded, color: AdpColors.terracotta, size: 18),
-                onPressed: () => context.push('/donate'),
-              ),
-            ),
-          ),
-        ],
+    final stage = stageLabels[project.stage] ?? '';
+    if (project.progress == 0 || project.stage != 'ongoing') return Text('$stage · ${project.location}', style: context.t.labelMedium);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [Expanded(child: Text('$stage · ${project.location}', style: context.t.labelMedium)), Text(percent(project.progress), style: context.t.titleSmall!.copyWith(color: context.c.action))]),
+      const SizedBox(height: Gap.s),
+      ExcludeSemantics(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: context.reduceMotion ? project.progress : 0, end: project.progress), duration: const Duration(milliseconds: 700), curve: Curves.easeOutCubic,
+          builder: (_, value, __) => ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: value)),
+        ),
       ),
-      body: BlocBuilder<ProjectsCubit, ProjectsState>(
-        builder: (context, state) {
-          final allProjects = state.items;
-          final filteredProjects = _selectedCategory == 'Tous'
-              ? allProjects
-              : allProjects
-                  .where((p) =>
-                      p.category.toLowerCase() ==
-                      _selectedCategory.toLowerCase())
-                  .toList();
+    ]);
+  }
+}
 
-          return AdpStateView<List<Project>>(
-            isLoading: state.status == ProjectsStatus.loading,
-            hasError: state.status == ProjectsStatus.failure,
-            isEmpty: state.status != ProjectsStatus.loading && filteredProjects.isEmpty,
-            data: filteredProjects,
-            errorMessage: state.message ?? 'Veuillez réessayer ultérieurement.',
-            onRetry: context.read<ProjectsCubit>().load,
-            skeletonType: AdpSkeletonType.projectCard,
-            emptyTitle: 'Aucun projet dans cette thématique',
-            emptyMessage: 'De nouveaux projets pour « $_selectedCategory » seront présentés prochainement par le comité.',
-            emptyIcon: Icons.handyman_outlined,
-            contentBuilder: (context, projects) => RefreshIndicator(
-              onRefresh: context.read<ProjectsCubit>().load,
-              color: AdpColors.sandGold,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              children: [
-                // Category Pills
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: _categories.map((cat) {
-                      final isSelected = _selectedCategory == cat;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(cat),
-                          selected: isSelected,
-                          onSelected: (selected) {
-                            if (selected) setState(() => _selectedCategory = cat);
-                          },
-                          labelStyle: TextStyle(
-                            color: isSelected ? Colors.white : AdpColors.ink,
-                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                            fontSize: 12.5,
-                          ),
-                          backgroundColor: Colors.white,
-                          selectedColor: AdpColors.navy,
-                          elevation: isSelected ? 2 : 0,
-                          pressElevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            side: BorderSide(
-                              color: isSelected ? AdpColors.navy : AdpColors.border,
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  '${filteredProjects.length} initiatives en cours de soutien',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AdpColors.muted,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (filteredProjects.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(32),
-                    alignment: Alignment.center,
-                    child: Column(
-                      children: [
-                        const Icon(Icons.inventory_2_outlined, size: 48, color: AdpColors.muted),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Aucun projet pour le moment dans la catégorie $_selectedCategory',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: AdpColors.muted, fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  ...filteredProjects.map((project) => Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: _StoryProjectCard(project: project),
-                      )),
-                const SizedBox(height: 32),
-              ],
-            ),
-          ),
-        );
-        },
-      ),
+class ProjectPage extends StatelessWidget {
+  const ProjectPage(this.id, {super.key});
+  final String id;
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<ProjectsCubit>().state;
+    final project = state.data?.where((project) => project.id == id).firstOrNull;
+    if (project == null) return ContentMissing(state: state, retry: context.read<ProjectsCubit>().load);
+    final related = (context.watch<NewsCubit>().state.data ?? const <Article>[]).where((article) => article.projectId == id).toList();
+    final open = project.stage != 'completed';
+    return Scaffold(
+      extendBodyBehindAppBar: true, appBar: AdpBar(leading: const CloseTo(), actions: [ShareButton(project)]),
+      extendBody: true, bottomNavigationBar: open ? BottomAction(child: FilledButton(onPressed: () => context.push('/donate?project=$id'), child: const Text('Soutenir ce projet'))) : null,
+      body: PageList(children: [
+        Cover(url: project.cover, seed: project.title),
+        const SizedBox(height: Gap.xl),
+        Semantics(header: true, child: Text(project.title, style: context.t.displaySmall)),
+        const SizedBox(height: Gap.m),
+        Text(project.summary, style: context.t.bodyLarge!.copyWith(color: context.c.muted)),
+        const SizedBox(height: Gap.xl),
+        Progress(project),
+        if (project.raisedCents > 0 || (project.targetCents != null && open)) ...[const SizedBox(height: Gap.xl), _Funding(project)],
+        if (project.body?.isNotEmpty ?? false) ...[const SizedBox(height: Gap.xl), Prose(project.body!)],
+        if (project.milestones.isNotEmpty) ...[
+          const SectionTitle('Les étapes'),
+          for (final (index, step) in project.milestones.indexed) _Step(step, last: index == project.milestones.length - 1),
+        ],
+        if (project.beneficiaries.isNotEmpty) ...[
+          const SectionTitle('Déjà concernés'),
+          Wrap(spacing: Gap.s, runSpacing: Gap.s, children: [for (final name in project.beneficiaries) Tag(name)]),
+        ],
+        if (related.isNotEmpty) ...[
+          const SectionTitle('Des nouvelles du projet'),
+          for (final article in related) Padding(padding: const EdgeInsets.only(bottom: Gap.l), child: ArticleRow(article)),
+        ],
+      ]),
     );
   }
 }
 
-class _StoryProjectCard extends StatelessWidget {
-  const _StoryProjectCard({required this.project});
+class _Funding extends StatelessWidget {
+  const _Funding(this.project);
   final Project project;
-
   @override
-  Widget build(BuildContext context) {
-    final currencyFmt = NumberFormat.currency(locale: 'fr_FR', symbol: '€', decimalDigits: 0);
-    final raised = project.raisedCents / 100;
-    final target = project.targetCents / 100;
-    final pct = (project.progress * 100).clamp(0, 100).toInt();
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(Gap.l), decoration: BoxDecoration(color: context.c.tint, borderRadius: Corner.control),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(project.targetCents == null ? '${euros(project.raisedCents)} réunis' : '${euros(project.raisedCents)} sur ${euros(project.targetCents!)}', style: context.t.titleLarge),
+          if (project.donors > 0) Text('grâce à ${plural(project.donors, 'don')} dans l’application', style: context.t.bodySmall),
+          if (project.targetCents != null) Padding(padding: const EdgeInsets.only(top: Gap.m), child: ExcludeSemantics(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: (project.raisedCents / project.targetCents!).clamp(0, 1), backgroundColor: context.c.surface)))),
+        ]),
+      );
+}
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AdpColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Solid deep-ink header
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: const BoxDecoration(color: AdpColors.ink),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        project.category.toUpperCase(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'Djerba Project · 2026',
-                      style: TextStyle(
-                        color: AdpColors.sandGold,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                if (project.daysLeft != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      'J-${project.daysLeft}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                ),
-              ],
-            ),
-          ),
-          // Body
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  project.title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AdpColors.ink,
-                    letterSpacing: 0.1,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  project.summary,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AdpColors.muted,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: project.progress,
-                    minHeight: 7,
-                    backgroundColor: const Color(0xFFF1F5F9),
-                    valueColor: const AlwaysStoppedAnimation<Color>(AdpColors.ocean),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      currencyFmt.format(raised),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: AdpColors.ink,
-                      ),
-                    ),
-                    Text(
-                      '$pct% de ${currencyFmt.format(target)}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AdpColors.ocean,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    if (project.donorsCount != null)
-                      Row(
-                        children: [
-                          const Icon(Icons.people_outline_rounded, size: 16, color: AdpColors.muted),
-                          const SizedBox(width: 5),
-                          Text(
-                            '${project.donorsCount} donateurs',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AdpColors.muted,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AdpColors.navy,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      onPressed: () => context.push(
-                        Uri(path: '/donate', queryParameters: {
-                          'projectId': project.id,
-                          'projectName': project.title,
-                        }).toString(),
-                      ),
-                      child: const Text(
-                        'Soutenir',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+class _Step extends StatelessWidget {
+  const _Step(this.step, {required this.last});
+  final Milestone step;
+  final bool last;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: '${step.title}, ${step.done ? 'terminé' : 'à venir'}', excludeSemantics: true,
+        child: IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Column(children: [
+              Container(width: 26, height: 26, decoration: BoxDecoration(shape: BoxShape.circle, color: step.done ? context.c.action : null, border: Border.all(color: step.done ? context.c.action : context.c.line, width: 2)), child: step.done ? Icon(Icons.check_rounded, size: 16, color: context.c.onAction) : null),
+              if (!last) Expanded(child: Container(width: 2, color: step.done ? context.c.action : context.c.line)),
+            ]),
+            const SizedBox(width: Gap.m),
+            Expanded(child: Padding(padding: EdgeInsets.only(top: 2, bottom: last ? 0 : Gap.xl), child: Text(step.title, style: context.t.bodyMedium!.copyWith(color: step.done ? context.c.ink : context.c.muted)))),
+          ]),
+        ),
+      );
+}
+
+/// Button that stays reachable at the bottom of a long page.
+class BottomAction extends StatelessWidget {
+  const BottomAction({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .45], colors: [context.c.canvas.withValues(alpha: 0), context.c.canvas])),
+        child: SafeArea(top: false, minimum: const EdgeInsets.only(bottom: Gap.m), child: Padding(padding: const EdgeInsets.fromLTRB(Gap.page, Gap.xl, Gap.page, 0), child: Center(heightFactor: 1, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: contentWidth), child: SizedBox(width: double.infinity, child: child))))),
+      );
+}
+
+/// A detail page opened from a link before the list has arrived, or for something that has been removed.
+class ContentMissing extends StatelessWidget {
+  const ContentMissing({super.key, required this.state, required this.retry});
+  final Loaded<Object> state;
+  final VoidCallback retry;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        extendBodyBehindAppBar: true, appBar: AdpBar(leading: const CloseTo()),
+        body: PageList(children: [state.data == null ? LoadView(state, retry: retry, builder: (_) => const SizedBox.shrink()) : Blank(title: 'Cette page n’existe plus', text: 'Le contenu a été retiré ou déplacé.', action: 'Aller à l’accueil', onAction: () => context.go('/home'))]),
+      );
 }

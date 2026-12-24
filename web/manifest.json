@@ -1,15 +1,24 @@
 {
-  "name": "ADP — Association Djerba Project",
+  "name": "Association Djerba Project",
   "short_name": "ADP",
-  "description": "Réseau mondial de la diaspora djerbienne : adhésion, dons, projets, bénévolat, investissement, événements et networking.",
-  "start_url": "./",
-  "scope": "./",
+  "description": "Suivez les projets de l’association, soutenez-les, rejoignez-nous.",
+  "id": "/",
+  "start_url": "/home",
+  "scope": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#0E2129",
-  "theme_color": "#0E2129",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#F4F7F4",
+  "theme_color": "#0B3F48",
   "lang": "fr",
-  "categories": ["social", "lifestyle", "finance"],
+  "dir": "ltr",
+  "categories": [
+    "social",
+    "lifestyle"
+  ],
   "prefer_related_applications": false,
   "icons": [
     {

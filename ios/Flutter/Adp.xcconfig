@@ -1,0 +1,6 @@
+// Web address whose links open the app. Must serve /.well-known/apple-app-site-association.
+ADP_WEB_HOST = app.djerbaproject.fr
+// Return address of the Google window. AdpKeys.xcconfig, written from config/app.json by
+// `npm run stores`, replaces it. Never fill it in by hand: a mistake here closes the app.
+ADP_GOOGLE_URL_SCHEME = adp-google-not-configured
+#include? "AdpKeys.xcconfig"

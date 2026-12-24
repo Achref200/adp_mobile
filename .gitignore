@@ -69,3 +69,7 @@ skills-lock.json
 
 
 vercel-add-debug.log
+
+# Build configuration of this machine
+config/app.json
+ios/Flutter/AdpKeys.xcconfig

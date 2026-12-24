@@ -1,7 +1,7 @@
 name: adp_mobile
 description: Association Djerba Project mobile application.
 publish_to: none
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -9,23 +9,27 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   cupertino_icons: ^1.0.8
   flutter_bloc: ^8.1.6
-  equatable: ^2.0.7
   go_router: ^14.8.1
   dio: ^5.8.0+1
   flutter_secure_storage: ^9.2.4  # native only (iOS/Android); web uses in-memory fallback via conditional import
   shared_preferences: ^2.5.2
   qr_flutter: ^4.1.0
   intl: ^0.20.2
-  app_links: ^6.4.1
-  connectivity_plus: ^6.1.4
   url_launcher: ^6.3.1
-  google_fonts: ^6.2.1
   google_sign_in: ^7.1.1
   firebase_core: ^3.15.2
   firebase_messaging: ^15.1.3
-  flutter_local_notifications: ^18.0.1
+  share_plus: ^10.1.4
+  image_picker: ^1.1.2
+  sign_in_with_apple: ^6.1.4
+  google_sign_in_web: ^1.0.0
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:
@@ -36,3 +40,13 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/
+  fonts:
+    - family: Readex Pro
+      fonts:
+        - asset: assets/fonts/ReadexPro_400Regular.ttf
+        - asset: assets/fonts/ReadexPro_500Medium.ttf
+          weight: 500
+        - asset: assets/fonts/ReadexPro_600SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/ReadexPro_700Bold.ttf
+          weight: 700

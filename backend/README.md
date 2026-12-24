@@ -1,18 +1,21 @@
 # ADP API
 
-Node 24 / TypeScript / Fastify / PostgreSQL API for the ADP Flutter client. It is deliberately the only system that may receive HelloAsso OAuth or webhook secrets.
+TypeScript, Fastify and PostgreSQL. The only place that holds the HelloAsso, Apple and Firebase secrets.
 
-## Local setup
+```
+npm install
+cp .env.example .env     # leave DATABASE_URL empty: an embedded PostgreSQL is used
+npm run dev              # http://localhost:8080/health
+npm test                 # embedded database, no external service
+npm run check
+npm run build            # writes dist/, which Vercel serves through ../api/index.js
+```
 
-1. Provision PostgreSQL 16+ and create database `adp`.
-2. Copy `.env.example` to `.env` and supply unique development secrets.
-3. Run `npm install`, then apply `database/migrations/001_initial.sql` with your database migration runner.
-4. Run `npm run dev`; `GET /health` should return `{ "ok": true }`.
+Local example accounts (password `exemple-local`): `admin@exemple.test`, `redaction@exemple.test`, `membre@exemple.test`, `invitee@exemple.test`. They are never created in production.
 
-The API does not include an admin console yet. Projects, news, and events are published by applying SQL changes to PostgreSQL (or by a future admin/CMS service); the mobile app only reads published rows. SQLite fallback is disabled by default and must be explicitly enabled with `ALLOW_SQLITE_FALLBACK=true` for isolated local demos.
+- `src/config/schema.ts` is the only database definition. It runs at start-up and can be repeated. The older files in `database/` are no longer read.
+- `src/services/payments.ts` is the only place where a payment is confirmed, always from HelloAsso's own answer.
+- First administrator: put the address in `ADMIN_EMAILS` and sign in with Google or Apple, or run `npm run manage -- admin <e-mail>`.
+- `npm run manage -- starter-content` adds the projects of the brief as drafts to complete.
 
-`npm run check` type-checks the API and `npm test` runs unit tests. Database integration tests are intentionally not run without an explicitly configured disposable database.
-
-## Contract rules
-
-All JSON errors use `{ error: { code, message, details? } }`. Access tokens are short-lived bearer tokens; refresh tokens are opaque, hashed in the database and rotate on every refresh. API response keys use camelCase. The `/v1/helloasso/webhook` endpoint is server-to-server only and must verify the provider signature before state changes.
+Setup of every key: `../docs/CONFIGURATION.md`.

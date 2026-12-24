@@ -2,122 +2,42 @@
 <html lang="fr">
 <head>
   <base href="$FLUTTER_BASE_HREF">
-
   <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="description" content="ADP — Association Djerba Project. Réseau mondial de la diaspora djerbienne : adhésion, dons, projets, bénévolat, investissement, événements et networking.">
-  <meta name="theme-color" content="#0E2129">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ADP, Association Djerba Project</title>
+  <meta name="description" content="Suivez les projets de l’Association Djerba Project, soutenez-les et rejoignez l’association.">
+  <meta property="og:title" content="Association Djerba Project">
+  <meta property="og:description" content="Suivez les projets de l’association, soutenez-les, rejoignez-nous.">
+  <meta property="og:image" content="icons/Icon-512.png">
+  <meta name="theme-color" content="#0B3F48">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ADP">
   <meta name="format-detection" content="telephone=no">
-
-  <!-- iOS App Icon -->
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/Icon-512.png">
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/Icon-192.png">
-  <link rel="icon" type="image/png" sizes="512x512" href="icons/Icon-512.png">
-
-  <!-- PWA Manifest -->
   <link rel="manifest" href="manifest.json">
-
-  <title>ADP — Association Djerba Project</title>
-
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
+  <link rel="apple-touch-icon" href="icons/apple-icon-180.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
   <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      background: radial-gradient(circle at 50% 15%, #18222B 0%, #0C1014 100%);
-      font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
-      overflow: hidden;
-      -webkit-tap-highlight-color: transparent;
-    }
-    /* Loading splash — shown until Flutter boots */
-    #splash {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at 50% 15%, #18222B 0%, #0C1014 100%);
-      z-index: 9999;
-      transition: opacity 300ms ease;
-    }
-    #splash.hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
-    #splash .logo {
-      width: 96px;
-      height: 96px;
-      border-radius: 26px;
-      background: #FBF9F5;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 20px;
-      box-shadow: 0 12px 28px rgba(0,0,0,0.35);
-    }
-    #splash .logo img {
-      width: 64px;
-      height: 64px;
-      object-fit: contain;
-    }
-    #splash .app-name {
-      font-family: 'Barlow Condensed', sans-serif;
-      font-size: 28px;
-      font-weight: 900;
-      color: #D5AB72;
-      letter-spacing: 2px;
-      margin-bottom: 6px;
-    }
-    #splash .tagline {
-      font-size: 11px;
-      color: #687B82;
-      letter-spacing: 1.5px;
-      text-transform: uppercase;
-    }
-    /* Flutter container */
-    #flutter_target {
-      width: 100%;
-      height: 100%;
-    }
+    html, body { margin: 0; height: 100%; background: #F4F7F4; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+    #splash { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: inherit; transition: opacity 240ms ease; pointer-events: none; }
+    #splash.hidden { opacity: 0; }
+    #splash img { width: 92px; height: auto; }
+    noscript { display: block; padding: 24px; text-align: center; font-family: system-ui, sans-serif; }
+    @media (prefers-color-scheme: dark) { html, body { background: #0A1A1E; } noscript { color: #fff; } }
+    @media (prefers-reduced-motion: reduce) { #splash { transition: none; } }
   </style>
 </head>
 <body>
-  <!-- Loading splash screen (mirrors the Flutter splash) -->
-  <div id="splash" aria-hidden="true">
-    <div class="logo">
-      <img src="assets/brand/logo_adp.png" alt="Logo ADP">
-    </div>
-    <div class="app-name">ADP</div>
-    <div class="tagline">Association Djerba Project</div>
-  </div>
-
-  <div id="flutter_target"></div>
-
+  <div id="splash"><img src="assets/assets/brand/logo_adp.png" alt="Association Djerba Project"></div>
+  <noscript>Activez JavaScript pour ouvrir l’application ADP.</noscript>
   <script>
-    // Preloader: hide splash once Flutter is ready
-    window.addEventListener('load', () => {
-      setTimeout(() => {
-        const splash = document.getElementById('splash');
-        if (splash) splash.classList.add('hidden');
-      }, 400);
-    });
+    if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    {{flutter_js}}
+    {{flutter_build_config}}
+    const hide = () => { const splash = document.getElementById('splash'); if (splash) { splash.classList.add('hidden'); setTimeout(() => splash.remove(), 300); } };
+    addEventListener('flutter-first-frame', hide);
+    setTimeout(hide, 15000);
+    _flutter.loader.load();
   </script>
-  <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

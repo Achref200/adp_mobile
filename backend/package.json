@@ -6,24 +6,29 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/server.js",
+    "start": "node dist/src/server.js",
     "payments:worker": "tsx src/workers/payment-worker.ts",
     "check": "tsc --noEmit",
-    "test": "node --import tsx --test test/**/*.test.ts"
+    "test": "node --import tsx --import ./test/setup.ts --test test/api.test.ts test/payments.test.ts test/oidc.test.ts",
+    "manage": "tsx src/scripts/manage.ts"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@fastify/cors": "^11.0.1",
+    "@fastify/rate-limit": "^11.3.1",
     "bcryptjs": "^3.0.2",
     "dotenv": "^16.5.0",
     "fastify": "^5.3.2",
     "fastify-raw-body": "^6.0.1",
     "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^11.1.0",
     "pg": "^8.16.0",
     "zod": "^3.24.3"
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.9",
     "@types/node": "^22.15.21",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.11.13",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3"

@@ -4,11 +4,16 @@
   "description": "Association Djerba Project - Web Preview for ADP Mobile App",
   "type": "module",
   "scripts": {
-    "start": "node frontend/serve.js",
-    "preview": "node frontend/serve.js",
+    "start": "node scripts/api-local.mjs",
+    "preview": "node scripts/api-local.mjs",
     "backend": "npm --prefix backend run dev",
     "test:backend": "npm --prefix backend test",
-    "check:backend": "npm --prefix backend run check"
+    "check:backend": "npm --prefix backend run check",
+    "build:web": "flutter build web --release --no-web-resources-cdn",
+    "build:api": "npm --prefix backend run build",
+    "stores": "node scripts/stores.mjs",
+    "test:stores": "node --test scripts/stores.test.mjs",
+    "build:all": "npm run build:api && npm run build:web"
   },
   "keywords": [
     "adp",
@@ -19,6 +24,16 @@
   "author": "ADP",
   "license": "ISC",
   "dependencies": {
-    "canvas": "^3.2.3"
+    "canvas": "^3.2.3",
+    "@fastify/cors": "^11.0.1",
+    "bcryptjs": "^3.0.2",
+    "dotenv": "^16.5.0",
+    "fastify": "^5.3.2",
+    "fastify-raw-body": "^6.0.1",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.16.0",
+    "zod": "^3.24.3",
+    "nodemailer": "^11.1.0",
+    "@fastify/rate-limit": "^11.3.1"
   }
 }

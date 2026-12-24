@@ -2,42 +2,41 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { db } from '../config/database.js';
 import { env } from '../config/env.js';
-export class TokenService {
-    issueAccessToken(userId) { return jwt.sign({ sub: userId, typ: 'access' }, env.JWT_ACCESS_SECRET, { expiresIn: '15m' }); }
-    async issueRefreshToken(userId) {
-        const raw = randomBytes(48).toString('base64url');
-        await db.query('INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at) VALUES ($1,$2,$3, NOW() + INTERVAL \'30 days\')', [randomUUID(), userId, this.hash(raw)]);
-        return raw;
-    }
-    async rotate(raw) {
-        const client = await db.connect();
-        try {
-            await client.query('BEGIN');
-            const { rows } = await client.query('SELECT id, user_id FROM refresh_tokens WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > NOW() FOR UPDATE', [this.hash(raw)]);
-            if (!rows[0]) {
-                await client.query('ROLLBACK');
-                return null;
-            }
-            await client.query('UPDATE refresh_tokens SET revoked_at = NOW() WHERE id = $1', [rows[0].id]);
-            const next = randomBytes(48).toString('base64url');
-            await client.query('INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at) VALUES ($1,$2,$3, NOW() + INTERVAL \'30 days\')', [randomUUID(), rows[0].user_id, this.hash(next)]);
-            await client.query('COMMIT');
-            return { accessToken: this.issueAccessToken(rows[0].user_id), refreshToken: next };
-        }
-        catch (error) {
-            await client.query('ROLLBACK');
-            throw error;
-        }
-        finally {
-            client.release();
-        }
-    }
-    verifyAccessToken(token) { try {
-        const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET);
-        return typeof decoded === 'object' && typeof decoded.sub === 'string' ? decoded.sub : null;
+export const sha256 = (value) => createHash('sha256').update(value).digest('hex');
+export function issueAccessToken(userId) {
+    return jwt.sign({ sub: userId, typ: 'access' }, env.JWT_ACCESS_SECRET, { expiresIn: '15m', algorithm: 'HS256' });
+}
+export function verifyAccessToken(token) {
+    try {
+        const claims = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] });
+        return typeof claims === 'object' && claims.typ === 'access' && typeof claims.sub === 'string' ? claims.sub : null;
     }
     catch {
         return null;
-    } }
-    hash(token) { return createHash('sha256').update(token).digest('hex'); }
+    }
+}
+async function store(source, userId) {
+    const raw = randomBytes(48).toString('base64url');
+    await source.query("INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at) VALUES ($1,$2,$3, NOW() + INTERVAL '30 days')", [randomUUID(), userId, sha256(raw)]);
+    return raw;
+}
+export async function openSession(userId) {
+    return { accessToken: issueAccessToken(userId), refreshToken: await store(db, userId) };
+}
+/** Each refresh token works once. */
+export async function rotateSession(raw) {
+    return db.transaction(async (tx) => {
+        const { rows } = await tx.query(`UPDATE refresh_tokens t SET revoked_at = NOW() FROM users u
+       WHERE t.token_hash = $1 AND t.revoked_at IS NULL AND t.expires_at > NOW() AND u.id = t.user_id AND u.deleted_at IS NULL
+       RETURNING t.user_id AS "userId"`, [sha256(raw)]);
+        if (!rows[0])
+            return null;
+        return { accessToken: issueAccessToken(rows[0].userId), refreshToken: await store(tx, rows[0].userId) };
+    });
+}
+export async function closeSession(raw) {
+    await db.query('UPDATE refresh_tokens SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL', [sha256(raw)]);
+}
+export async function closeAllSessions(source, userId) {
+    await source.query('UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
 }

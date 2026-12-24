@@ -1,259 +1,108 @@
-import 'package:adp_mobile/core/design/adp_theme.dart';
+import 'package:adp_mobile/core/design/glass.dart';
+import 'package:adp_mobile/core/design/components.dart';
+import 'package:adp_mobile/core/design/cover.dart';
+import 'package:adp_mobile/core/design/tokens.dart';
+import 'package:adp_mobile/features/news/news_page.dart';
+import 'package:adp_mobile/state/app_cubits.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
-/// In-app legal pages required by Google Play and the App Store:
-/// Terms of Service (EULA), Privacy Policy, and data-deletion instructions.
+/// Texts that describe what this app really does. The bureau must read and approve them before release
+/// (docs/STORE_COMPLIANCE.md): legal form, registered office and governing law are for the association to state.
+const _documents = {
+  'privacy': ('Confidentialité', '''
+Cette page dit quelles données l’Association Djerba Project (ADP) garde, pourquoi, et comment les reprendre ou les effacer.
+
+## Ce que nous gardons
+Votre nom, votre e-mail, votre pays et vos centres d’intérêt, si vous créez un compte. Votre demande d’adhésion et son état. Vos dons : montant, date, projet et e-mail. Vos inscriptions aux événements. La personne qui vous a invité. Vos messages à l’équipe. Votre ville, votre métier et vos compétences, seulement si vous remplissez votre fiche d’annuaire.
+
+## À quoi cela sert
+À faire fonctionner votre compte, à traiter votre adhésion et vos dons, à vous répondre et à vous prévenir. Nous ne vendons rien, nous n’affichons pas de publicité et nous ne suivons pas votre activité dans d’autres applications.
+
+## L’annuaire
+Votre fiche est cachée tant que vous ne l’affichez pas. Elle ne montre jamais votre e-mail : il n’est partagé qu’avec une personne dont vous acceptez la demande, ou qui accepte la vôtre.
+
+## Les invitations
+La personne dont vous avez utilisé le code voit votre prénom, la date de création de votre compte et si votre adhésion est validée. Rien d’autre.
+
+## Qui d’autre reçoit des données
+HelloAsso, pour les paiements : votre carte est saisie chez eux et ADP ne la voit jamais. Google ou Apple, si vous choisissez de vous connecter avec eux. Google Firebase, pour livrer les notifications si vous les activez. Les prestataires qui hébergent le serveur et envoient les e-mails de l’association.
+
+## Combien de temps
+Tant que votre compte existe. À sa suppression, vos informations personnelles sont effacées immédiatement. Les lignes de paiement sont gardées sans votre nom, pour la comptabilité de l’association.
+
+## Vos droits
+Dans Profil puis Réglages, vous pouvez copier toutes vos données ou supprimer votre compte. Pour corriger, vous opposer à un usage ou poser une question, écrivez à l’équipe. Si la réponse ne vous convient pas, vous pouvez saisir l’autorité de protection des données de votre pays.
+'''),
+  'terms': ('Conditions d’utilisation', '''
+Ces conditions s’appliquent à l’application de l’Association Djerba Project (ADP).
+
+## Votre compte
+Donnez des informations exactes et gardez votre mot de passe pour vous. Un compte est personnel.
+
+## L’adhésion
+Envoyer une demande et régler la cotisation ne suffit pas à devenir adhérent : le bureau examine chaque demande. En cas de refus après paiement, l’équipe vous contacte pour le remboursement. L’adhésion n’est jamais renouvelée automatiquement.
+
+## Les dons
+Ils sont libres et passent par HelloAsso. Un don fait pour un projet lui est destiné. Pour une erreur de montant, écrivez à l’équipe. Les reçus et leur valeur fiscale dépendent de la situation de l’association et de votre pays.
+
+## L’annuaire et les échanges
+Restez respectueux. Sont interdits : les propos haineux, le harcèlement, la publicité, les fausses identités et l’usage des coordonnées d’une personne sans son accord. Il n’y a aucune tolérance pour ces contenus : vous pouvez signaler ou bloquer une personne depuis sa fiche, et l’équipe peut masquer une fiche.
+
+## Les invitations
+Partagez votre code avec des personnes que vous connaissez. Il ne donne droit à aucune somme d’argent.
+
+## Les contenus
+Les textes et photos publiés par l’équipe appartiennent à l’association ou à leurs auteurs. Vous pouvez partager les liens librement.
+'''),
+  'about': ('À propos', '''
+L’Association Djerba Project rassemble des personnes qui agissent pour l’île de Djerba, sur place et dans le monde : écoles, environnement, patrimoine, entraide.
+
+Cette application permet de suivre ses projets, de les soutenir, d’adhérer et de rencontrer la communauté.
+
+Contour de l’île dans la présentation : © les contributeurs d’OpenStreetMap, licence ODbL.
+'''),
+  'delete-account': ('Supprimer mon compte', '''
+Vous pouvez supprimer votre compte ADP à tout moment, dans l’application ou sur cette page.
+
+## Comment faire
+Connectez-vous, ouvrez Profil, puis Réglages, puis « Supprimer mon compte ». La suppression est immédiate.
+
+## Ce qui est effacé
+Votre nom, votre e-mail, votre pays, votre mot de passe, votre adhésion et votre e-Pass, votre fiche d’annuaire, vos contacts et vos notifications.
+
+## Ce qui est gardé
+Les lignes de paiement, sans votre nom, pour la comptabilité de l’association.
+
+## Vous n’avez plus accès à votre compte ?
+Écrivez à l’équipe depuis l’adresse e-mail du compte, sujet « Mon compte ».
+'''),
+};
+
 class LegalPage extends StatelessWidget {
-  const LegalPage({super.key, required this.document});
-
-  /// 'terms' | 'privacy' | 'data-deletion'
+  const LegalPage(this.document, {super.key});
   final String document;
-
   @override
   Widget build(BuildContext context) {
-    final (_, title, updated, sections) = switch (document) {
-      'privacy' => (
-        'privacy',
-        'Politique de Confidentialité',
-        DateTime(2026, 9, 1),
-        _privacySections,
-      ),
-      'data-deletion' => (
-        'data-deletion',
-        'Suppression des Données',
-        DateTime(2026, 9, 1),
-        _deletionSections,
-      ),
-      _ => (
-        'terms',
-        'Conditions Générales d\u2019Utilisation',
-        DateTime(2026, 9, 1),
-        _termsSections,
-      ),
-    };
-
+    final (title, text) = _documents[document] ?? _documents['about']!;
+    final deletion = document == 'delete-account';
+    final signedIn = context.watch<SessionCubit>().state.signedIn;
     return Scaffold(
-      backgroundColor: AdpColors.canvas,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: const AdpStudioBackButton(),
-        title: Text(title),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          Text(
-            'Association Djerba Project — Dernière mise à jour : ${DateFormat('dd/MM/yyyy').format(updated)}',
-            style: const TextStyle(fontSize: 12, color: AdpColors.muted),
-          ),
-          const SizedBox(height: 18),
-          ...[
-            for (final (index, section) in sections.indexed)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${index + 1}. ${section.$1}',
-                      style: GoogleFonts.manrope(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AdpColors.ink),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      section.$2,
-                      style: const TextStyle(
-                          fontSize: 13.5,
-                          color: AdpColors.inkSoft,
-                          height: 1.55),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-          const Divider(),
-          const SizedBox(height: 8),
-          const Text(
-            'Association Djerba Project · Djerba, Tunisie\ncontact@djerbaproject.fr',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: AdpColors.muted, height: 1.6),
-          ),
-        ],
-      ),
+      extendBodyBehindAppBar: true, appBar: AdpBar(leading: const CloseTo()),
+      body: PageList(children: [
+        if (!_documents.containsKey(document) || document == 'about') Align(alignment: Alignment.centerLeft, child: ExcludeSemantics(child: SizedBox.square(dimension: 96, child: CustomPaint(painter: AdpMark(from: context.c.lime, to: context.c.action, center: Alignment.center, size: .95))))),
+        if (!_documents.containsKey(document) || document == 'about') const SizedBox(height: Gap.l),
+        Semantics(header: true, child: Text(title, style: context.t.displaySmall)),
+        const SizedBox(height: Gap.xl),
+        Prose(text),
+        if (deletion) ...[ActionButton(signedIn ? 'Ouvrir les réglages' : 'Me connecter', onPressed: () async { context.push('/settings'); }), const SizedBox(height: Gap.m)],
+        if (document == 'about') ...[Group(children: [ActionRow('Revoir la présentation', icon: Icons.play_circle_outline_rounded, onTap: () => context.go('/welcome'))]), const SizedBox(height: Gap.m)],
+        if (document == 'about')
+          Group(children: [ActionRow('Licences des logiciels utilisés', icon: Icons.code_rounded, onTap: () => showLicensePage(context: context, applicationName: 'ADP'))])
+        else
+          ActionButton('Écrire à l’équipe', quiet: true, onPressed: () async { context.push('/contact?topic=account'); }),
+      ]),
     );
   }
 }
-
-typedef _Section = (String, String);
-
-const List<_Section> _termsSections = [
-  (
-    'Objet',
-    "Les présentes conditions régissent l'utilisation de l'application mobile "
-        "« ADP — Association Djerba Project » éditée par l'Association Djerba "
-        'Project, association à but non lucratif de droit tunisien dont le siège '
-        "est situé à Djerba. En créant un compte ou en utilisant l'application, "
-        'vous acceptez ces conditions sans réserve.',
-  ),
-  (
-    'Compte membre',
-    "L'inscription est réservée aux personnes physiques majeures. Vous vous "
-        'engagez à fournir des informations exactes (identité, pays de '
-        'résidence) et à conserver vos identifiants confidentiels. Chaque membre '
-        "est responsable de l'activité réalisée depuis son compte. Vous pouvez "
-        "supprimer votre compte à tout moment depuis l'écran « Mon Profil ».",
-  ),
-  (
-    'Adhésion et cotisations',
-    "L'adhésion à l'association est soumise à validation du bureau et au "
-        "paiement d'une cotisation annuelle. Le statut « membre actif » ouvre "
-        "l'accès au e-Pass numérique et à l'annuaire des membres. La cotisation "
-        "n'est pas remboursable, sauf décision contraire du bureau.",
-  ),
-  (
-    'Dons',
-    'Les dons ponctuels ou mensuels sont collectés via notre prestataire de '
-        'paiement HelloAsso. Un reçu fiscal est délivré pour les dons ouvrant '
-        'droit à réduction. Le don est affecté aux projets citoyens présentés '
-        "dans l'application ; en cas d'impossibilité d'exécution, l'association "
-        "peut réaffecter le don à un projet d'intérêt équivalent.",
-  ),
-  (
-    'e-Pass et évènements',
-    "Le e-Pass est un titre d'accès numérique nominatif, personnel et "
-        'non transférable, dont la validité suit celle de votre adhésion. Toute '
-        'fraude ou tentative de reproduction expose à la suspension du compte '
-        "et au refus d'accès aux évènements de l'association (dont le Sommet "
-        'Diaspora).',
-  ),
-  (
-    'Annuaire et bonnes pratiques',
-    "L'annuaire des membres permet les mises en relation professionnelles au "
-        'sein de la communauté. Vous contrôlez votre visibilité à tout moment. '
-        'Sont interdits : démarchage commercial abusif, propos discriminatoires, '
-        "contenus illicites. L'association peut suspendre tout compte "
-        'contrevenant après notification.',
-  ),
-  (
-    'Propriété intellectuelle',
-    'Les contenus (textes, projets, identité visuelle, logo) sont la propriété '
-        "de l'Association Djerba Project ou de leurs auteurs respectifs. Toute "
-        'reproduction sans autorisation écrite est interdite.',
-  ),
-  (
-    'Responsabilité',
-    "L'association s'efforce d'assurer la disponibilité de l'application mais "
-        'ne saurait être tenue responsable des interruptions temporaires, ni des '
-        "contenus publiés par les membres sur l'annuaire.",
-  ),
-  (
-    'Évolution des conditions',
-    'Les présentes conditions peuvent être modifiées. Les membres seront '
-        "informés par notification dans l'application au moins 15 jours avant "
-        "l'entrée en vigueur des nouvelles versions. La version applicable est "
-        "celle consultable dans l'application.",
-  ),
-  (
-    'Droit applicable',
-    'Les présentes conditions sont soumises au droit tunisien. En cas de '
-        'litige, et à défaut de résolution amiable, les tribunaux compétents '
-        'de Tunis seront saisies.',
-  ),
-];
-
-const List<_Section> _privacySections = [
-  (
-    'Données collectées',
-    'Dans le cadre de la gestion des membres et des dons, nous collectons : '
-        'identité (prénom, nom), adresse e-mail, pays de résidence, et si vous '
-        "activez l'annuaire : ville, secteur d'activité et compétences. Les "
-        'paiements sont traités par HelloAsso ; nous ne stockons aucune donnée '
-        'bancaire. Les journaux techniques (connexion, appareil) peuvent être '
-        'conservés à des fins de sécurité.',
-  ),
-  (
-    'Finalités',
-    'Vos données servent exclusivement à : gérer votre adhésion et vos dons, '
-        "éditer vos reçus fiscaux, vous permettre d'accéder aux évènements "
-        "(e-Pass), animer l'annuaire des membres si vous l'activez, et vous "
-        "adresser les notifications que vous avez choisies. Aucune donnée n'est "
-        'vendue ni cédée à des tiers commerciaux.',
-  ),
-  (
-    'Base légale et consentements',
-    "Les traitements reposent sur l'exécution du contrat d'adhésion, notre "
-        "intérêt légitime de sécurité et votre consentement pour l'annuaire, "
-        "les communications et les statistiques d'usage. Chaque consentement "
-        'est enregistré horodaté et peut être retiré à tout moment depuis '
-        "l'application.",
-  ),
-  (
-    'Durée de conservation',
-    'Les données de compte sont conservées pendant la durée de votre adhésion '
-        'puis archivées 3 ans après votre dernier contact. Les pièces '
-        'comptables (dons, cotisations) sont conservées 10 ans conformément aux '
-        'obligations légales tunisiennes.',
-  ),
-  (
-    'Vos droits (RGPD)',
-    'Conformément au RGPD et à la loi tunisienne 63-5 sur la protection des '
-        "données personnelles, vous disposez d'un droit d'accès, de "
-        "rectification, d'effacement, de portabilité et d'opposition. "
-        "L'export de vos données est disponible dans l'application (Mon Profil "
-        "→ Exporter mes données). La demande d'effacement est traitée sous 30 "
-        'jours.',
-  ),
-  (
-    'Sécurité',
-    'Les mots de passe sont chiffrés (bcrypt), les sessions reposent sur des '
-        "jetons courts rotatifs stockés dans l'enclave sécurisée de votre "
-        'appareil (Keychain / Keystore). Les échanges sont chiffrés (HTTPS). '
-        "L'accès à la base par le bureau de l'association est limité aux "
-        'fonctions nécessaires.',
-  ),
-  (
-    'Sous-traitants',
-    'Nous utilisons un nombre limité de prestataires : HelloAsso (paiement), '
-        'Google (authentification « Continuer avec Google », si vous '
-        "l'utilisez), et notre hébergeur applicatif dans l'Union européenne.",
-  ),
-  (
-    'Contact',
-    'Pour exercer vos droits : contact@djerbaproject.fr ou par courrier à '
-        "l'Association Djerba Project, Djerba, Tunisie. Vous pouvez également "
-        "saisir l'autorité de contrôle compétente (INPDP en Tunisie ou CNIL en "
-        'France).',
-  ),
-];
-
-const List<_Section> _deletionSections = [
-  (
-    'Supprimer mon compte',
-    "Depuis l'application : onglet « Profil » → « Supprimer mon compte ». "
-        'Votre demande est enregistrée et traitée par le bureau sous 30 jours '
-        'au maximum. Vous recevez une confirmation par e-mail.',
-  ),
-  (
-    'Ce qui est supprimé',
-    'Profil (identité, e-mail, pays), profil annuaire (ville, secteur, '
-        'compétences), préférences de notifications, demandes de mise en '
-        "relation, jetons d'appareil et historique de notifications.",
-  ),
-  (
-    'Ce qui est conservé',
-    'Les éléments comptables liés aux dons et cotisations (obligation légale '
-        'de conservation de 10 ans) sont anonymisés : ils ne sont plus rattachés '
-        'à votre identité.',
-  ),
-  (
-    'Suppression par e-mail',
-    "Vous pouvez aussi adresser votre demande depuis l'adresse associée à "
-        'votre compte : contact@djerbaproject.fr (délai de traitement : 30 '
-        'jours).',
-  ),
-];

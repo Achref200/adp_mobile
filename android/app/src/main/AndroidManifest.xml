@@ -1,8 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="adp_mobile"
+        android:label="ADP"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:localeConfig="@xml/locales">
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notification"/>
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/brand"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -24,20 +30,26 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- HTTPS App Link. Publish /.well-known/assetlinks.json before enabling
-                 this in a production release so Android can verify the domain. -->
+            <!-- Web links that open the app. Android checks them against https://<host>/.well-known/assetlinks.json. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="https" android:host="app.djerbaproject.fr" android:pathPrefix="/payment-return"/>
+                <data android:scheme="https"/>
+                <data android:host="${appHost}"/>
+                <data android:pathPrefix="/r/"/>
+                <data android:pathPrefix="/news/"/>
+                <data android:pathPrefix="/projects/"/>
+                <data android:pathPrefix="/events/"/>
+                <data android:pathPrefix="/verify/"/>
+                <data android:pathPrefix="/payment-return"/>
             </intent-filter>
-            <!-- Custom-scheme fallback for controlled test and native return flows. -->
+            <!-- Return from HelloAsso: adp://app/payment-return -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="adp" android:host="payment-return"/>
+                <data android:scheme="adp" android:host="app"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
@@ -55,6 +67,21 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO"/>
+            <data android:scheme="mailto"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL"/>
+            <data android:scheme="tel"/>
         </intent>
     </queries>
 </manifest>

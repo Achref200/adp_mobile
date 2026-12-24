@@ -1,0 +1,32 @@
+# Only the prebuilt web bundle, the compiled API and the serverless adapter
+# need to reach Vercel. Excluding the Flutter toolchain/output keeps the
+# upload small and fast.
+/android
+/ios
+/linux
+/macos
+/windows
+/lib
+/test
+/docs
+/scripts
+/tools
+/frontend
+/database
+node_modules
+.tooling
+.dart_tool
+.idea
+.github
+.vercel
+.build
+.env*
+*.log
+backend/.data
+backend/node_modules
+backend/src
+backend/test
+backend/database
+/store
+assets/brand/source
+/config

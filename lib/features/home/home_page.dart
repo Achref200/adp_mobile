@@ -1,13 +1,16 @@
-import 'package:adp_mobile/core/design/adp_theme.dart';
-import 'package:adp_mobile/core/state/async_state.dart';
-import 'package:adp_mobile/core/widgets/adp_haptic.dart';
-import 'package:adp_mobile/features/auth/presentation/auth_cubit.dart';
-import 'package:adp_mobile/features/donations/presentation/donation_cubit.dart';
-import 'package:adp_mobile/features/events/presentation/events_cubit.dart';
-import 'package:adp_mobile/features/membership/presentation/membership_cubit.dart';
-import 'package:adp_mobile/features/news/presentation/news_cubit.dart';
-import 'package:adp_mobile/features/projects/presentation/projects_cubit.dart';
-import 'package:adp_mobile/features/shared/domain/models.dart';
+import 'package:adp_mobile/core/design/glass.dart';
+import 'package:adp_mobile/core/design/components.dart';
+import 'package:adp_mobile/core/design/cover.dart';
+import 'package:adp_mobile/core/design/motion.dart';
+import 'package:adp_mobile/core/design/tokens.dart';
+import 'package:adp_mobile/core/format.dart';
+import 'package:adp_mobile/data/models.dart';
+import 'package:adp_mobile/features/events/events_page.dart';
+import 'package:adp_mobile/features/news/news_page.dart';
+import 'package:adp_mobile/features/projects/projects_page.dart';
+import 'package:adp_mobile/features/services/services_page.dart';
+import 'package:adp_mobile/state/app_cubits.dart';
+import 'package:adp_mobile/state/load_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -15,496 +18,83 @@ import 'package:go_router/go_router.dart';
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
+  Future<void> _refresh(BuildContext context) => Future.wait([
+        context.read<ProjectsCubit>().load(), context.read<NewsCubit>().load(), context.read<EventsCubit>().load(), context.read<StatsCubit>().load(),
+        if (context.read<SessionCubit>().state.signedIn) ...[context.read<MemberCubit>().load(), context.read<InboxCubit>().load()],
+      ]);
+
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(
-          child: RefreshIndicator(
-            onRefresh: () async {
-              await Future.wait([
-                context.read<ProjectsCubit>().load(),
-                context.read<NewsCubit>().load(),
-                context.read<EventsCubit>().load(),
-                context.read<MembershipCubit>().load(),
+        extendBodyBehindAppBar: true,
+        appBar: const AdpBar(onDeep: true, leading: _Brand(), actions: [_Bell()]),
+        body: RefreshIndicator(
+            onRefresh: () => _refresh(context), color: context.c.action, edgeOffset: MediaQuery.paddingOf(context).top,
+            child: LayoutBuilder(builder: (context, box) {
+              final side = ((box.maxWidth - contentWidth) / 2).clamp(Gap.page, double.infinity);
+              Widget inset(Widget child) => Padding(padding: EdgeInsets.symmetric(horizontal: side), child: child);
+              return ListView(padding: EdgeInsets.only(bottom: Gap.xl + MediaQuery.paddingOf(context).bottom), children: [
+                _Header(side: side),
+                inset(const _Impact()),
+                _Projects(side: side),
+                inset(const _NextEvent()),
+                inset(const _LatestNews()),
+                inset(const _TakePart()),
               ]);
-            },
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
-              children: [
-                // ── Human Header (Avatar + Name + Badge + Actions) ──
-                const _HomeHeader(),
-                const SizedBox(height: 18),
-
-                // ── 3-Column Impact Stats ──
-                const _StatsGrid(),
-                const SizedBox(height: 20),
-
-                // ── 4 Direct Action Buttons ──
-                const _ActionGrid(),
-                const SizedBox(height: 18),
-
-                // ── Summit 2026 Highlight Card ──
-                const _SummitCard(),
-                const SizedBox(height: 22),
-
-                // ── Featured Project Story ──
-                _SectionBar(
-                  heading: 'Projet Prioritaire',
-                  linkText: 'Tous les projets',
-                  onLinkTap: () => context.push('/projects'),
-                ),
-                const SizedBox(height: 10),
-                BlocBuilder<ProjectsCubit, ProjectsState>(
-                  builder: (context, state) {
-                    if (state.items.isEmpty) {
-                      return const _QuietState(text: 'Les projets publiés apparaîtront ici.');
-                    }
-                    return _ProjectStoryCard(project: state.items.first);
-                  },
-                ),
-                const SizedBox(height: 22),
-
-                // ── Latest News Dispatches ──
-                _SectionBar(
-                  heading: 'Nouvelles de Djerba',
-                  linkText: 'Archives',
-                  onLinkTap: () => context.push('/news'),
-                ),
-                const SizedBox(height: 10),
-                BlocBuilder<NewsCubit, AsyncState<List<News>>>(
-                  builder: (context, state) {
-                    final articles = state.data ?? [];
-                    if (articles.isEmpty) return const SizedBox.shrink();
-                    return Column(
-                      children: articles.take(2).map((n) => _NewsCard(article: n)).toList(),
-                    );
-                  },
-                ),
-                const SizedBox(height: 18),
-
-                // ── Creator workspace (visible only to admins/creators) ──
-                const _CreatorCard(),
-                const SizedBox(height: 12),
-
-                // ── Support & contact ──
-                _SupportCard(),
-                const SizedBox(height: 12),
-              ],
-            ),
-          ),
+            }),
         ),
       );
 }
 
-// ─────────────────────────────────────────────
-// Creator workspace card — role behavior, not role decoration.
-// Admins and content creators get one obvious entry point to their
-// publishing work right where they start their day.
-// ─────────────────────────────────────────────
-class _CreatorCard extends StatelessWidget {
-  const _CreatorCard();
+/// The logo and the name, always in the bar.
+class _Brand extends StatelessWidget {
+  const _Brand();
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(left: Gap.m),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const ExcludeSemantics(child: SizedBox.square(dimension: 30, child: CustomPaint(painter: AdpMark(from: Color(0xFFA9CB45), to: Color(0xFF2E9A97), center: Alignment.center, size: 1)))),
+          const SizedBox(width: Gap.s),
+          Text('ADP', semanticsLabel: 'Association Djerba Project', style: context.t.titleMedium!.copyWith(color: IconTheme.of(context).color)),
+        ]),
+      );
+}
 
+class _Bell extends StatelessWidget {
+  const _Bell();
   @override
   Widget build(BuildContext context) {
-    final user = context.select((AuthCubit cubit) => cubit.state.session?.user);
-    final role = user?.role;
-    final isCreator = role == MemberRole.admin || role == MemberRole.contentCreator;
-    if (!isCreator) return const SizedBox.shrink();
-
-    final isAdmin = role == MemberRole.admin;
-    return GestureDetector(
-      onTap: () {
-        AdpHaptic.tap();
-        context.push('/content');
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        decoration: BoxDecoration(
-          color: AdpColors.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AdpColors.tealDeep.withValues(alpha: 0.25)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: AdpColors.tealDeep.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                isAdmin
-                    ? Icons.admin_panel_settings_rounded
-                    : Icons.edit_note_rounded,
-                size: 20,
-                color: AdpColors.tealDeep,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isAdmin ? 'Administration & Publications' : 'Mon Espace Créateur',
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      color: AdpColors.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    isAdmin
-                        ? 'Valider les contenus en attente et publier.'
-                        : 'Rédiger actualités, événements, projets et lettres.',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AdpColors.muted,
-                      height: 1.35,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_rounded, size: 16, color: AdpColors.muted),
-          ],
-        ),
-      ),
+    if (context.watch<SessionCubit>().state.user == null) return const SizedBox.shrink();
+    final unread = context.watch<InboxCubit>().state.data?.where((notice) => !notice.read).length ?? 0;
+    return IconButton(
+      onPressed: () => context.push('/notifications'), tooltip: unread == 0 ? 'Notifications' : plural(unread, 'notification non lue', 'notifications non lues'),
+      icon: Badge(isLabelVisible: unread > 0, label: Text('$unread'), backgroundColor: context.c.lime, textColor: const Color(0xFF0B3F48), child: const Icon(Icons.notifications_none_rounded)),
     );
   }
 }
 
-// ─────────────────────────────────────────────
-// Support card on home
-// ─────────────────────────────────────────────
-class _SupportCard extends StatelessWidget {
-  const _SupportCard();
-
+/// Greeting, and the one thing that is worth doing next.
+class _Header extends StatelessWidget {
+  const _Header({required this.side});
+  final double side;
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        AdpHaptic.tap();
-        // Navigate to profile which has the support section
-        context.push('/profile');
-      },
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AdpColors.tealDeep.withValues(alpha: 0.04),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AdpColors.tealDeep.withValues(alpha: 0.12)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AdpColors.tealDeep.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
+    final user = context.watch<SessionCubit>().state.user;
+    return ClipRRect(
+      borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(Corner.large)),
+      child: ColoredBox(
+        color: context.c.deep,
+        child: CustomPaint(
+          painter: AdpMark(from: context.c.lime.withValues(alpha: .34), to: const Color(0xFF17717B), center: const Alignment(1.12, .72), size: .92),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(side, MediaQuery.paddingOf(context).top + Gap.xl, side, Gap.xl),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 330),
+                child: Semantics(header: true, child: Text(user == null ? 'Djerba avance avec vous' : 'Bonjour ${user.firstName}', style: context.t.displaySmall!.copyWith(color: Colors.white))),
               ),
-              child: const Icon(
-                Icons.help_outline_rounded,
-                color: AdpColors.tealDeep,
-                size: 18,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Besoin d\'aide ?',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AdpColors.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  const Text(
-                    'Contactez le bureau ou signalez un problème.',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AdpColors.muted,
-                      height: 1.3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(
-              Icons.arrow_forward_rounded,
-              size: 14,
-              color: AdpColors.muted,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-// Human Header: Avatar initials + verified badge
-// ─────────────────────────────────────────────
-class _HomeHeader extends StatelessWidget {
-  const _HomeHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    final user = context.watch<AuthCubit>().state.session?.user;
-    final firstName = user?.firstName ?? 'Membre';
-    final lastName = user?.lastName ?? 'ADP';
-    final country = user?.country ?? 'Votre communauté';
-    final initials = '${firstName.isNotEmpty ? firstName[0] : 'S'}${lastName.isNotEmpty ? lastName[0] : 'B'}';
-
-    return Row(
-      children: [
-        // Avatar circle with initials
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: AdpColors.ink,
-            shape: BoxShape.circle,
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            initials,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    '$firstName $lastName',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                        ),
-                  ),
-                  const SizedBox(width: 5),
-                  const Icon(Icons.verified, size: 15, color: AdpColors.ocean),
-                ],
-              ),
-              Text(
-                'Membre ADP · $country',
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  color: AdpColors.muted,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-        // Notification bell
-        _IconBtn(
-          icon: Icons.notifications_none_rounded,
-          onTap: () => context.push('/notifications'),
-        ),
-        const SizedBox(width: 6),
-        // QR e-Pass shortcut
-        _IconBtn(
-          icon: Icons.qr_code_2_rounded,
-          onTap: () => context.push('/epass'),
-        ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-// 3-Column Impact Stats (Contributions · Projets · Statut)
-// ─────────────────────────────────────────────
-class _StatsGrid extends StatelessWidget {
-  const _StatsGrid();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
-      decoration: BoxDecoration(
-        color: AdpColors.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AdpColors.ink.withValues(alpha: 0.06)),
-        boxShadow: [
-          BoxShadow(
-            color: AdpColors.ink.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: BlocBuilder<ProjectsCubit, ProjectsState>(
-        builder: (context, state) {
-          return Row(
-            children: [
-              BlocBuilder<DonationCubit, DonationState>(
-                builder: (context, donationState) {
-                  final totalCents = donationState.history.fold<int>(
-                      0, (total, donation) => total + donation.amountCents);
-                  return _StatCol(
-                    value: totalCents == 0 ? '—' : '${(totalCents / 100).toStringAsFixed(0)} €',
-                    label: 'Contributions',
-                  );
-                },
-              ),
-              _StatCol(value: '${state.items.length}', label: 'Projets actifs'),
-              _StatCol(
-                value: '2026',
-                label: 'Statut actif',
-                valueColor: AdpColors.success,
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _StatCol extends StatelessWidget {
-  const _StatCol({
-    required this.value,
-    required this.label,
-    this.valueColor,
-  });
-  final String value;
-  final String label;
-  final Color? valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: valueColor ?? AdpColors.ink,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: AdpColors.muted,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-// 4 Direct Action Buttons (Faire un don · e-Pass · Réseau · Sommet)
-// ─────────────────────────────────────────────
-class _ActionGrid extends StatelessWidget {
-  const _ActionGrid();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        _ActionCard(
-          icon: Icons.favorite_rounded,
-          iconColor: AdpColors.terracotta,
-          label: 'Faire un don',
-          onTap: () => context.push('/donate'),
-        ),
-        const SizedBox(width: 10),
-        _ActionCard(
-          icon: Icons.badge_rounded,
-          iconColor: AdpColors.ocean,
-          label: 'Mon e-Pass',
-          onTap: () => context.push('/epass'),
-        ),
-        const SizedBox(width: 10),
-        _ActionCard(
-          icon: Icons.people_rounded,
-          iconColor: const Color(0xFF0E7490),
-          label: 'Réseau',
-          onTap: () => context.push('/networking'),
-        ),
-        const SizedBox(width: 10),
-        _ActionCard(
-          icon: Icons.public_rounded,
-          iconColor: AdpColors.sandGold,
-          label: 'Sommet',
-          onTap: () => context.push('/summit'),
-        ),
-      ],
-    );
-  }
-}
-
-class _ActionCard extends StatelessWidget {
-  const _ActionCard({
-    required this.icon,
-    required this.iconColor,
-    required this.label,
-    required this.onTap,
-  });
-  final IconData icon;
-  final Color iconColor;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          AdpHaptic.tap();
-          onTap();
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          decoration: BoxDecoration(
-            color: Colors.transparent,
-          ),
-          child: Column(
-            children: [
-              Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  color: AdpColors.tealDeep.withValues(alpha: 0.07),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AdpColors.stroke),
-                ),
-                child: Icon(icon, color: iconColor, size: 22),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: AdpColors.ink,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
+              const SizedBox(height: Gap.s),
+              _NextStep(user: user),
+            ]),
           ),
         ),
       ),
@@ -512,335 +102,138 @@ class _ActionCard extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────
-// Summit 2026 Highlight (Gold left border accent)
-// ─────────────────────────────────────────────
-class _SummitCard extends StatelessWidget {
-  const _SummitCard();
-
+class _NextStep extends StatelessWidget {
+  const _NextStep({required this.user});
+  final User? user;
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => context.push('/summit'),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AdpColors.surface,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: AdpColors.ink.withValues(alpha: 0.06)),
-          boxShadow: [
-            BoxShadow(
-              color: AdpColors.ink.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            // Gold accent bar
-            Container(
-              width: 3.5,
-              height: 48,
-              decoration: BoxDecoration(
-                color: AdpColors.sandGold,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AdpColors.ink.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: const Text(
-                      'ÉVÉNEMENT 2026',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AdpColors.ink, letterSpacing: 0.4),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Djerba Diaspora Summit',
-                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: AdpColors.ink),
-                  ),
-                  const SizedBox(height: 2),
-                  const Text(
-                    '18-20 Décembre · Houmt Souk · Inscriptions ouvertes',
-                    style: TextStyle(fontSize: 12, color: AdpColors.muted),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios, size: 14, color: AdpColors.ink),
-          ],
-        ),
-      ),
+    final member = context.watch<MemberCubit>().state;
+    final m = member.membership;
+    final (text, action, path) = switch (m) {
+      _ when user == null => ('Écoles, environnement, patrimoine : suivez les projets et prenez-y part, de l’île ou de loin.', 'Rejoindre l’association', '/register'),
+      _ when user!.incomplete => ('Il manque votre pays pour terminer votre profil.', 'Compléter mon profil', '/me'),
+      null when !member.known => ('', null, null),
+      null => ('Vous suivez l’association en sympathie. Adhérez pour recevoir votre e-Pass.', 'Demander mon adhésion', '/membership'),
+      Membership(status: 'submitted') => ('Votre demande est enregistrée. Il reste la cotisation de ${euros(m.amountCents)}.', 'Finaliser mon adhésion', '/membership'),
+      Membership(inReview: true) => ('Cotisation reçue, merci. Le bureau examine votre demande.', 'Suivre ma demande', '/membership'),
+      Membership(status: 'rejected') => ('Votre demande n’a pas été acceptée. Vous pouvez la corriger.', 'Voir la raison', '/membership'),
+      Membership(renewable: true) => ('Votre adhésion se termine le ${longDate(m.expiresAt!)}.', 'Renouveler', '/membership'),
+      Membership(active: true) => ('Votre adhésion est valable jusqu’au ${longDate(m.expiresAt!)}.', 'Ouvrir mon e-Pass', '/pass'),
+      _ => ('Votre adhésion est terminée. Rejoignez-nous pour une nouvelle année.', 'Renouveler', '/membership'),
+    };
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 330),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(text, style: context.t.bodyMedium!.copyWith(color: const Color(0xFFD6E8E6))),
+        const SizedBox(height: Gap.l),
+        if (action != null)
+          FilledButton(
+            onPressed: () => path == '/pass' ? context.go(path!) : context.push(path!),
+            style: FilledButton.styleFrom(backgroundColor: context.c.lime, foregroundColor: const Color(0xFF0A2A30)), child: Text(action),
+          ),
+      ]),
     );
   }
 }
 
-// ─────────────────────────────────────────────
-// Featured Project Story Card
-// ─────────────────────────────────────────────
-class _ProjectStoryCard extends StatelessWidget {
-  const _ProjectStoryCard({required this.project});
-  final Project project;
-
+/// The association's figures, said as a sentence. Counted by the server, and hidden while they would say nothing.
+class _Impact extends StatelessWidget {
+  const _Impact();
   @override
-  Widget build(BuildContext context) {
-    final percentage = project.target > 0
-        ? (project.collected / project.target * 100).clamp(0, 100).toInt()
-        : 0;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AdpColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AdpColors.ink.withValues(alpha: 0.06)),
-        boxShadow: [
-          BoxShadow(
-            color: AdpColors.ink.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+  Widget build(BuildContext context) => BlocBuilder<StatsCubit, Loaded<Stats>>(builder: (context, state) {
+        final stats = state.data;
+        if (stats == null || stats.activeProjects == 0) return const SizedBox(height: Gap.s);
+        final words = context.t.headlineMedium!.copyWith(color: context.c.muted, fontWeight: FontWeight.w400);
+        final number = context.t.headlineMedium!.copyWith(color: context.c.action, fontWeight: FontWeight.w700);
+        Iterable<Widget> phrase(int count, String text) => [RollingNumber(count, style: number), for (final word in text.split(' ')) Text(word, style: words)];
+        return Padding(
+          padding: const EdgeInsets.only(top: Gap.xl),
+          child: MergeSemantics(
+            child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              if (stats.members > 1) ...[...phrase(stats.members, 'adhérents'), Text('font', style: words), Text('avancer', style: words)],
+              ...phrase(stats.activeProjects, stats.activeProjects > 1 ? 'projets en cours' : 'projet en cours'),
+              if (stats.countries > 1) ...[Text('depuis', style: words), ...phrase(stats.countries, 'pays')],
+            ]),
           ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          // Solid deep-ink header with category badge
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-            decoration: const BoxDecoration(color: AdpColors.ink),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        project.category,
-                        style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    if (project.daysLeft != null)
-                      Text(
-                        'J-${project.daysLeft}',
-                        style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Action terrain en cours',
-                  style: TextStyle(
-                    color: AdpColors.sandGold.withValues(alpha: 0.9),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Body with title, description, progress, CTA
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  project.title,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AdpColors.ink),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  project.summary,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12.5, color: AdpColors.muted, height: 1.45),
-                ),
-                const SizedBox(height: 14),
-                // Progress bar
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                    value: percentage / 100,
-                    minHeight: 4,
-                    backgroundColor: AdpColors.ink.withValues(alpha: 0.08),
-                    color: AdpColors.terracotta,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AdpColors.ink,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: const StadiumBorder(),
-                      ),
-                      onPressed: () => context.push('/donate'),
-                      icon: const Icon(Icons.favorite_rounded, size: 16),
-                      label: const Text(
-                        'Contribuer',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        );
+      });
 }
 
-// ─────────────────────────────────────────────
-// News Card (compact editorial style)
-// ─────────────────────────────────────────────
-class _NewsCard extends StatelessWidget {
-  const _NewsCard({required this.article});
-  final News article;
-
+class _Projects extends StatelessWidget {
+  const _Projects({required this.side});
+  final double side;
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => context.push('/news'),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AdpColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AdpColors.ink.withValues(alpha: 0.06)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AdpColors.tealDeep.withValues(alpha: 0.09),
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                    child: Text(
-                      article.category,
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AdpColors.tealDeep),
-                  ),
-                ),
-                Text(
-                  article.dateFormatted,
-                  style: const TextStyle(fontSize: 11, color: AdpColors.muted),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              article.title,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AdpColors.ink),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              article.excerpt,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: AdpColors.muted),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => BlocBuilder<ProjectsCubit, Loaded<List<Project>>>(builder: (context, state) {
+        Widget inset(Widget child) => Padding(padding: EdgeInsets.symmetric(horizontal: side), child: child);
+        final current = (state.data ?? const <Project>[]).where((project) => project.stage != 'completed').toList();
+        // What the person cares about comes first; the team's order is kept otherwise.
+        final loved = {for (final id in context.watch<SessionCubit>().state.user?.interests ?? const <String>[]) interestLabels[id]};
+        final shown = [...current.where((project) => loved.contains(project.category)), ...current.where((project) => !loved.contains(project.category))].take(6).toList();
+        if (state.data != null && current.isEmpty) return const SizedBox.shrink();
+        final width = (MediaQuery.sizeOf(context).width * .76).clamp(240.0, 330.0);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          inset(SectionTitle('Les projets', action: 'Tout voir', onAction: () => context.go('/projects'))),
+          if (state.data == null)
+            inset(LoadView(state, retry: context.read<ProjectsCubit>().load, skeleton: const Skeleton(height: 220, count: 1), builder: (_) => const SizedBox.shrink()))
+          else
+            Swipeable(
+              child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal, padding: EdgeInsets.symmetric(horizontal: side), physics: _Snap(width + Gap.l),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final (index, project) in shown.indexed) Padding(padding: EdgeInsets.only(right: index == shown.length - 1 ? 0 : Gap.l), child: SizedBox(width: width, child: Reveal(index: index, child: ProjectCard(project)))),
+              ]),
+            )),
+        ]);
+      });
 }
 
-// ─────────────────────────────────────────────
-// Shared utility widgets
-// ─────────────────────────────────────────────
-class _SectionBar extends StatelessWidget {
-  const _SectionBar({
-    required this.heading,
-    required this.linkText,
-    required this.onLinkTap,
-  });
-  final String heading;
-  final String linkText;
-  final VoidCallback onLinkTap;
+/// Rests on the start of a card, and keeps the speed of the finger.
+class _Snap extends ScrollPhysics {
+  const _Snap(this.step, {super.parent});
+  final double step;
+  @override
+  _Snap applyTo(ScrollPhysics? ancestor) => _Snap(step, parent: buildParent(ancestor));
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+    if (position.outOfRange) return super.createBallisticSimulation(position, velocity);
+    final settled = super.createBallisticSimulation(position, velocity)?.x(double.infinity) ?? position.pixels;
+    final target = ((settled / step).round() * step).clamp(position.minScrollExtent, position.maxScrollExtent);
+    if ((target - position.pixels).abs() < toleranceFor(position).distance) return null;
+    return ScrollSpringSimulation(spring, position.pixels, target, velocity, tolerance: toleranceFor(position));
+  }
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          heading,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            color: AdpColors.ink,
-          ),
-        ),
-        GestureDetector(
-          onTap: onLinkTap,
-          child: Text(
-            linkText,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: AdpColors.ocean,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  bool get allowImplicitScrolling => false;
 }
 
-class _IconBtn extends StatelessWidget {
-  const _IconBtn({required this.icon, required this.onTap});
-  final IconData icon;
-  final VoidCallback onTap;
-
+class _NextEvent extends StatelessWidget {
+  const _NextEvent();
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: AdpColors.surface,
-          shape: BoxShape.circle,
-          border: Border.all(color: AdpColors.ink.withValues(alpha: 0.08)),
-        ),
-        child: Icon(icon, size: 18, color: AdpColors.ink),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => BlocBuilder<EventsCubit, Loaded<List<AdpEvent>>>(builder: (context, state) {
+        final next = state.data?.where((event) => !event.past).firstOrNull;
+        if (next == null) return const SizedBox.shrink();
+        return Column(children: [SectionTitle('Prochain rendez-vous', action: 'Agenda', onAction: () => context.push('/events')), Reveal(child: Group(children: [EventRow(next)]))]);
+      });
 }
 
-class _QuietState extends StatelessWidget {
-  const _QuietState({required this.text});
-  final String text;
+class _LatestNews extends StatelessWidget {
+  const _LatestNews();
   @override
-  Widget build(BuildContext context) =>
-      Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AdpColors.muted));
+  Widget build(BuildContext context) => BlocBuilder<NewsCubit, Loaded<List<Article>>>(builder: (context, state) {
+        final latest = (state.data ?? const <Article>[]).take(3).toList();
+        if (latest.isEmpty) return const SizedBox.shrink();
+        return Column(children: [
+          SectionTitle('À la une', action: 'Tout lire', onAction: () => context.go('/news')),
+          for (final (index, article) in latest.indexed) Reveal(index: index, child: Padding(padding: const EdgeInsets.only(bottom: Gap.l), child: ArticleRow(article))),
+        ]);
+      });
+}
+
+class _TakePart extends StatelessWidget {
+  const _TakePart();
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        SectionTitle('Prendre part', action: 'Tout ce que fait ADP', onAction: () => context.push('/adp')),
+        const ServiceMosaic(rows: [['donate', 'volunteering', 'investment'], ['summit'], ['awards', 'referral']]),
+      ]);
 }
