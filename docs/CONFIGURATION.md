@@ -145,3 +145,16 @@ node scripts/api-local.mjs
 opens the whole product at <http://localhost:8080> with an embedded database and example data. Accounts, all with the password
 `exemple-local`: `admin@exemple.test`, `redaction@exemple.test`, `membre@exemple.test`, `invitee@exemple.test`.
 They are never created in production.
+
+## Publishing the website and the API
+
+GitHub does not publish anything: the website is built on a computer and is not in Git. From the project folder:
+
+```
+flutter build web --release --dart-define-from-file=config/app.json
+npm run build --prefix backend
+vercel deploy --prod --skip-domain   # a separate address, to check first (it uses the live database)
+vercel promote <that address>        # makes it the live site
+```
+
+`vercel rollback` returns to the previous version.

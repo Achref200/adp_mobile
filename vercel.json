@@ -95,8 +95,6 @@
     }
   ],
   "git": {
-    "deploymentEnabled": {
-      "ios-check": false
-    }
+    "deploymentEnabled": false
   }
 }
