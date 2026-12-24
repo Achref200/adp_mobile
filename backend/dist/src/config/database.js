@@ -1,12 +1,46 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { Pool } from 'pg';
 import { env, isProduction } from './env.js';
 import { SCHEMA_SQL } from './schema.js';
+/**
+ * Applies the schema only when it changed. Several servers start together when a screen opens: running it in
+ * each of them made them wait for one another.
+ */
+export async function ensureSchema(pool) {
+    const version = createHash('sha256').update(SCHEMA_SQL).digest('hex');
+    const client = await pool.connect();
+    const upToDate = async () => {
+        const { rows: [known] } = await client.query("SELECT to_regclass('public.schema_version') IS NOT NULL AS present");
+        return known.present && (await client.query('SELECT 1 FROM public.schema_version WHERE version = $1', [version])).rows.length > 0;
+    };
+    try {
+        if (await upToDate())
+            return false;
+        await client.query('BEGIN');
+        await client.query('SELECT pg_advisory_xact_lock(727274)');
+        const apply = !(await upToDate()); // Another server may have done it while this one waited.
+        if (apply) {
+            await client.query(SCHEMA_SQL);
+            await client.query('CREATE TABLE IF NOT EXISTS public.schema_version (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');
+            await client.query('INSERT INTO public.schema_version (version) VALUES ($1) ON CONFLICT DO NOTHING', [version]);
+        }
+        await client.query('COMMIT');
+        return apply;
+    }
+    catch (error) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw error;
+    }
+    finally {
+        client.release();
+    }
+}
 async function createPostgres(url) {
     // The timeout has to exceed Neon's cold start (2 to 10 s).
     const pool = new Pool({ connectionString: url, connectionTimeoutMillis: 10_000, max: 5 });
     pool.on('error', (error) => console.error('[Database] Idle connection lost.', error.message));
-    await pool.query(SCHEMA_SQL);
+    await ensureSchema(pool);
     const wrap = (source) => ({
         async query(sql, params) {
             const result = await source.query(sql, params);

@@ -9,7 +9,7 @@
     "start": "node dist/src/server.js",
     "payments:worker": "tsx src/workers/payment-worker.ts",
     "check": "tsc --noEmit",
-    "test": "node --import tsx --import ./test/setup.ts --test test/api.test.ts test/payments.test.ts test/oidc.test.ts",
+    "test": "node --import tsx --import ./test/setup.ts --test test/api.test.ts test/payments.test.ts test/schema.test.ts test/oidc.test.ts",
     "manage": "tsx src/scripts/manage.ts"
   },
   "dependencies": {
