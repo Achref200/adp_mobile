@@ -11,7 +11,7 @@ import 'helpers.dart';
 const _screens = {
   'visitor': {'welcome': '/welcome', 'works': '/adp', 'investment': '/adp/investment', 'summit': '/adp/summit', 'volunteering': '/adp/volunteering', 'home': '/home', 'projects': '/projects', 'project': '/projects/p1', 'news': '/news', 'article': '/news/n1', 'events': '/events', 'event': '/events/e1', 'login': '/login', 'register': '/register', 'donate': '/donate', 'paid': '/payment-return?ref=ref1&result=success', 'contact': '/contact?topic=volunteering', 'privacy': '/legal/privacy', 'about': '/legal/about', 'pass-visitor': '/pass', 'profile-visitor': '/profile'},
   'member': {'home-member': '/home', 'pass': '/pass', 'profile': '/profile', 'membership': '/membership', 'donations': '/donations', 'referral': '/referral', 'directory': '/directory', 'my-card': '/directory/me', 'requests': '/directory/requests', 'notifications': '/notifications', 'me': '/me?welcome=1', 'settings': '/settings'},
-  'admin': {'studio': '/studio', 'editor-news': '/studio/news/edit', 'editor-project': '/studio/projects/edit', 'editor-event': '/studio/events/edit', 'admin': '/admin', 'admin-memberships': '/admin/memberships', 'admin-people': '/admin/people', 'admin-messages': '/admin/messages', 'admin-reports': '/admin/reports', 'verify': '/verify/payload.signature'},
+  'admin': {'studio': '/studio', 'editor-news': '/studio/news/edit', 'editor-project': '/studio/projects/edit', 'editor-event': '/studio/events/edit', 'home-admin': '/home', 'profile-admin': '/profile', 'admin': '/manage', 'admin-memberships': '/admin/memberships', 'admin-people': '/admin/people', 'admin-messages': '/admin/messages', 'admin-reports': '/admin/reports', 'verify': '/verify/payload.signature'},
 };
 
 void main() {

@@ -11,11 +11,14 @@ typedef GlassTab = (String label, IconData icon, IconData selected);
 /// and can be dragged. When [folded], the bar shrinks to its icons: every tab
 /// stays one tap away. Its slot keeps its height, so the page never jumps.
 class GlassBar extends StatefulWidget {
-  const GlassBar({super.key, required this.tabs, required this.index, required this.onSelect, this.folded = false});
+  const GlassBar({super.key, required this.tabs, required this.index, required this.onSelect, this.folded = false, this.badges = const {}});
   final List<GlassTab> tabs;
   final int index;
   final ValueChanged<int> onSelect;
   final bool folded;
+
+  /// Things waiting, by position of the tab.
+  final Map<int, int> badges;
   @override
   State<GlassBar> createState() => _GlassBarState();
 }
@@ -118,9 +121,9 @@ class _GlassBarState extends State<GlassBar> with TickerProviderStateMixin {
           for (final (index, (label, icon, selected)) in widget.tabs.indexed)
             Expanded(
               child: Pressable(
-                label: label, selected: index == widget.index, onTap: () => widget.onSelect(index),
+                label: widget.badges[index] == null ? label : '$label, ${widget.badges[index]} en attente', selected: index == widget.index, onTap: () => widget.onSelect(index),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(index == widget.index ? selected : icon, size: 24, color: index == widget.index ? c.action : c.ink),
+                  Badge(isLabelVisible: widget.badges.containsKey(index), label: Text('${widget.badges[index]}'), backgroundColor: c.action, textColor: c.onAction, offset: const Offset(11, -5), child: Icon(index == widget.index ? selected : icon, size: 24, color: index == widget.index ? c.action : c.ink)),
                   ClipRect(
                     child: Align(
                       heightFactor: 1 - fold,

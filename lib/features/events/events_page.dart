@@ -21,15 +21,22 @@ class EventsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         extendBodyBehindAppBar: true, appBar: AdpBar(leading: const CloseTo(), title: const Text('Agenda')),
-        body: BlocBuilder<EventsCubit, Loaded<List<AdpEvent>>>(builder: (context, state) => PageList(onRefresh: context.read<EventsCubit>().load, children: [
-              LoadView(state, retry: context.read<EventsCubit>().load, empty: const Blank(title: 'Aucun rendez-vous annoncé', text: 'Les prochaines rencontres de l’association apparaîtront ici.'), builder: (events) {
+        body: PageList(onRefresh: context.read<EventsCubit>().load, children: const [Agenda()]),
+      );
+}
+
+/// Coming dates, then the past ones. Also shown in the « Actualités » tab.
+class Agenda extends StatelessWidget {
+  const Agenda({super.key});
+  @override
+  Widget build(BuildContext context) => BlocBuilder<EventsCubit, Loaded<List<AdpEvent>>>(
+        builder: (context, state) => LoadView(state, retry: context.read<EventsCubit>().load, empty: const NothingYet(title: 'Aucun rendez-vous annoncé', text: 'Les prochaines rencontres de l’association apparaîtront ici.', create: 'Annoncer un événement', type: 'events'), builder: (events) {
                 final next = events.where((event) => !event.past).toList(), past = events.where((event) => event.past).toList().reversed.toList();
                 return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   if (next.isEmpty) const Note('Aucun rendez-vous à venir pour le moment.') else Group(children: [for (final event in next) EventRow(event)]),
                   if (past.isNotEmpty) ...[const SectionTitle('Déjà passés'), Group(children: [for (final event in past) EventRow(event)])],
                 ]);
               }),
-            ])),
       );
 }
 

@@ -42,7 +42,7 @@ import 'package:go_router/go_router.dart';
 bool welcomeSeen = true;
 
 /// Reading and donating never ask for an account. These do.
-const _private = ['/membership', '/donations', '/referral', '/directory', '/notifications', '/settings', '/me', '/studio', '/admin', '/verify'];
+const _private = ['/membership', '/donations', '/referral', '/directory', '/notifications', '/settings', '/me', '/studio', '/manage', '/admin', '/verify'];
 
 /// Sends to the sign-in page and brings back here afterwards.
 String signInFor(String path) => Uri(path: '/login', queryParameters: {'from': path}).toString();
@@ -65,7 +65,8 @@ GoRouter createRouter(SessionCubit session) {
       if (user == null && _private.any(under)) return signInFor(state.uri.toString());
       if (user != null && (path == '/login' || path == '/register')) return state.uri.queryParameters['from'] ?? '/home';
       if (user != null && (under('/studio') || under('/verify')) && !user.isTeam) return '/home';
-      if (user != null && under('/admin') && !user.isAdmin) return '/home';
+      if (user != null && (under('/admin') || under('/manage')) && !user.isAdmin) return '/home';
+      if (path == '/admin') return '/manage';
       return null;
     },
     errorBuilder: (context, _) => Scaffold(extendBodyBehindAppBar: true, appBar: const AdpBar(), body: PageList(children: [Blank(title: 'Page introuvable', text: 'Ce lien ne mène à rien, ou plus.', action: 'Aller à l’accueil', onAction: () => context.go('/home'))])),
@@ -77,6 +78,7 @@ GoRouter createRouter(SessionCubit session) {
           tab('/projects', const ProjectsPage(), [GoRoute(path: ':id', parentNavigatorKey: root, builder: (_, state) => ProjectPage(state.pathParameters['id']!))]),
           tab('/news', const NewsPage(), [GoRoute(path: ':id', parentNavigatorKey: root, builder: (_, state) => ArticlePage(state.pathParameters['id']!))]),
           tab('/pass', const PassPage()),
+          tab('/manage', const AdminPage()),
           tab('/profile', const ProfilePage()),
         ],
       ),
@@ -108,7 +110,6 @@ GoRouter createRouter(SessionCubit session) {
       page('/legal/:document', (state) => LegalPage(state.pathParameters['document']!)),
       page('/studio', (state) => StudioPage(status: state.uri.queryParameters['status'])),
       page('/studio/:type/edit', (state) => EditorPage(type: state.pathParameters['type']!, content: state.extra is Content ? state.extra as Content : null)),
-      page('/admin', (_) => const AdminPage()),
       page('/admin/memberships', (_) => const AdminMembershipsPage()),
       page('/admin/people', (_) => const AdminPeoplePage()),
       page('/admin/messages', (_) => const AdminMessagesPage()),

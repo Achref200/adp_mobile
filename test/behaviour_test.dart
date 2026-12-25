@@ -5,6 +5,7 @@ import 'package:adp_mobile/app/glass_bar.dart';
 import 'package:adp_mobile/features/auth/countries.dart';
 import 'package:adp_mobile/features/membership/pass_page.dart';
 import 'package:adp_mobile/features/news/news_page.dart';
+import 'package:adp_mobile/features/events/events_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,6 +119,43 @@ void main() {
     await tester.tap(find.text('En parler à l’équipe'));
     await settle(tester);
     expect(find.textContaining('Ce qui m’intéresse : Solaire.'), findsOneWidget);
+  });
+
+  testWidgets('an administrator has « Gérer » in the bar, a member has the e-Pass', (tester) async {
+    phone(tester);
+    var router = await open(tester, FakeServer(role: 'admin'));
+    expect(tester.widget<GlassBar>(find.byType(GlassBar)).tabs.map((tab) => tab.$1), ['Accueil', 'Projets', 'Actualités', 'Gérer', 'Profil']);
+    await tester.tap(find.descendant(of: find.byType(GlassBar), matching: find.text('Gérer')));
+    await settle(tester);
+    expect(router.state.uri.path, '/manage');
+    expect(find.text('Écrire une actualité'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(router.state.uri.path, '/home', reason: 'back goes to the home page first');
+    router = await open(tester, FakeServer());
+    expect(tester.widget<GlassBar>(find.byType(GlassBar)).tabs.map((tab) => tab.$1), contains('e-Pass'));
+  });
+
+  testWidgets('news and agenda share one tab', (tester) async {
+    phone(tester);
+    await open(tester, FakeServer(), path: '/news');
+    expect(find.byType(EventRow), findsNothing);
+    await tester.tap(find.text('Agenda'));
+    await settle(tester);
+    expect(find.byType(EventRow), findsWidgets);
+  });
+
+  testWidgets('an empty list leads somewhere, for a visitor and for the team', (tester) async {
+    phone(tester);
+    final server = FakeServer(role: 'admin', answers: {'GET /v1/projects': const []});
+    await open(tester, server, signedIn: false, path: '/projects');
+    await tester.tap(find.text('Découvrir ce que fait ADP'));
+    await settle(tester);
+    expect(find.text('Nos services'), findsOneWidget);
+    await open(tester, server, path: '/projects');
+    await tester.tap(find.text('Publier un projet'));
+    await settle(tester);
+    expect(find.text('Nouveau projet'), findsOneWidget);
   });
 
   testWidgets('a simple account cannot open the team pages', (tester) async {

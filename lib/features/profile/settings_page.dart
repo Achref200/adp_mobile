@@ -12,6 +12,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+Future<void> signOut(BuildContext context) async {
+  final session = context.read<SessionCubit>(), router = GoRouter.of(context);
+  await GoogleAuth.forget();
+  await session.signOut();
+  router.go('/home');
+}
+
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
   @override
@@ -61,13 +68,6 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _export() => attempt(context, () async => Clipboard.setData(ClipboardData(text: await context.read<AdpApi>().exportMe())), done: 'Vos données sont copiées. Collez-les où vous voulez.');
 
-  Future<void> _signOut() async {
-    final session = context.read<SessionCubit>(), router = GoRouter.of(context);
-    await GoogleAuth.forget();
-    await session.signOut();
-    router.go('/home');
-  }
-
   Future<void> _delete() async {
     final sure = await confirm(context, title: 'Supprimer votre compte ?', text: 'Votre profil, votre fiche d’annuaire, vos contacts et votre e-Pass sont effacés tout de suite, sans retour possible. Les paiements restent dans la comptabilité de l’association, sans votre nom.', action: 'Supprimer définitivement', danger: true);
     if (!sure || !mounted) return;
@@ -111,7 +111,6 @@ class _SettingsPageState extends State<SettingsPage> {
           Group(children: [
             ActionRow('Changer de mot de passe', icon: Icons.lock_outline_rounded, onTap: _password),
             ActionRow('Copier mes données', detail: 'Tout ce qu’ADP garde sur vous', icon: Icons.file_copy_outlined, onTap: _export),
-            ActionRow('Se déconnecter', icon: Icons.logout_rounded, onTap: _signOut),
           ]),
           const SizedBox(height: Gap.xl),
           Group(children: [ActionRow('Supprimer mon compte', detail: 'Immédiat et définitif', icon: Icons.delete_outline_rounded, danger: true, onTap: _delete)]),

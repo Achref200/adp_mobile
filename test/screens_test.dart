@@ -5,7 +5,7 @@ import 'helpers.dart';
 
 const _public = ['/welcome', '/home', '/adp', '/adp/volunteering', '/adp/investment', '/adp/summit', '/adp/awards', '/projects', '/projects/p1', '/news', '/news/n1', '/events', '/events/e1', '/pass', '/profile', '/login', '/register', '/reset', '/donate', '/donate?project=p1', '/payment-return?ref=ref1&result=success', '/payment-return?ref=ref1&result=cancelled', '/contact?topic=investment', '/legal/privacy', '/legal/terms', '/legal/about', '/legal/delete-account', '/nowhere'];
 const _member = ['/home', '/pass', '/profile', '/membership', '/donations', '/referral', '/directory', '/directory/me', '/directory/requests', '/notifications', '/me', '/me?welcome=1', '/settings'];
-const _team = ['/studio', '/studio/news/edit', '/studio/projects/edit', '/studio/events/edit', '/admin', '/admin/memberships', '/admin/people', '/admin/messages', '/admin/reports', '/verify/payload.signature', '/profile'];
+const _team = ['/studio', '/studio/news/edit', '/studio/projects/edit', '/studio/events/edit', '/manage', '/admin/memberships', '/admin/people', '/admin/messages', '/admin/reports', '/verify/payload.signature', '/profile'];
 
 /// Every screen is laid out from top to bottom: an overflow or an exception fails the test.
 Future<void> _walk(WidgetTester tester, FakeServer server, List<String> paths, {bool signedIn = true}) async {

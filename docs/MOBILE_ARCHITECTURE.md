@@ -27,6 +27,7 @@ api/index.js            the same API as a Vercel function
 - No photo → the drawn ADP pattern, never a stock picture.
 - Light, dark or automatic: `appearance.dart`, chosen in Réglages and kept on the device. The first opening is always dark.
 - Glass (`glass.dart`) is kept for the two bars. The top one is a plain iOS navigation bar; the bottom one folds on the way down and opens on the way up. With high contrast they are opaque.
+- The bar has five tabs. An administrator gets « Gérer » (`/manage`, with the number of things waiting) in place of the e-Pass, which moves to the profile. Android's back gesture returns to the home page first.
 - First opening (`cosmos.dart`): the same 3,200 lights draw the Earth, Djerba (real coastline, OpenStreetMap) and the logo. Still picture with Reduce Motion.
 - What ADP offers is written in `features/services/services.dart`; its works are projects, edited in the app.
 - Motion: transform and opacity only, under 400 ms, springs on press; everything becomes a fade with Reduce Motion.

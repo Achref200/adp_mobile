@@ -21,6 +21,7 @@ class HomePage extends StatelessWidget {
   Future<void> _refresh(BuildContext context) => Future.wait([
         context.read<ProjectsCubit>().load(), context.read<NewsCubit>().load(), context.read<EventsCubit>().load(), context.read<StatsCubit>().load(),
         if (context.read<SessionCubit>().state.signedIn) ...[context.read<MemberCubit>().load(), context.read<InboxCubit>().load()],
+        if (context.read<SessionCubit>().state.user?.isAdmin ?? false) context.read<OverviewCubit>().load(),
       ]);
 
   @override
@@ -109,9 +110,13 @@ class _NextStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final member = context.watch<MemberCubit>().state;
     final m = member.membership;
+    final isAdmin = user?.isAdmin ?? false, overview = isAdmin ? context.watch<OverviewCubit>().state.data : null, waiting = OverviewCubit.waiting(overview);
     final (text, action, path) = switch (m) {
       _ when user == null => ('Écoles, environnement, patrimoine : suivez les projets et prenez-y part, de l’île ou de loin.', 'Rejoindre l’association', '/register'),
       _ when user!.incomplete => ('Il manque votre pays pour terminer votre profil.', 'Compléter mon profil', '/me'),
+      _ when isAdmin && overview == null => ('', 'Gérer l’association', '/manage'),
+      _ when isAdmin && waiting == 0 => ('Tout est à jour. Donnez des nouvelles de l’association.', 'Écrire une actualité', '/studio/news/edit'),
+      _ when isAdmin => ('${plural(waiting, 'demande attend', 'demandes attendent')} votre réponse.', 'Voir ce qui attend', '/manage'),
       null when !member.known => ('', null, null),
       null => ('Vous suivez l’association en sympathie. Adhérez pour recevoir votre e-Pass.', 'Demander mon adhésion', '/membership'),
       Membership(status: 'submitted') => ('Votre demande est enregistrée. Il reste la cotisation de ${euros(m.amountCents)}.', 'Finaliser mon adhésion', '/membership'),
@@ -128,9 +133,10 @@ class _NextStep extends StatelessWidget {
         const SizedBox(height: Gap.l),
         if (action != null)
           FilledButton(
-            onPressed: () => path == '/pass' ? context.go(path!) : context.push(path!),
+            onPressed: () => path == '/pass' || path == '/manage' ? context.go(path!) : context.push(path!),
             style: FilledButton.styleFrom(backgroundColor: context.c.lime, foregroundColor: const Color(0xFF0A2A30)), child: Text(action),
           ),
+        if (user == null) Transform.translate(offset: const Offset(-12, 6), child: TextButton(onPressed: () => context.push('/login'), style: TextButton.styleFrom(foregroundColor: Colors.white), child: const Text('J’ai déjà un compte'))),
       ]),
     );
   }

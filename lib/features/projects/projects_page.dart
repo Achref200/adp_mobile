@@ -31,7 +31,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
         const PageTitle('Projets'),
               if (stages.length > 1) FilterRow(options: {for (final entry in stageLabels.entries) if (stages.contains(entry.key)) entry.key: entry.value}, value: _stage, onChanged: (value) => setState(() => _stage = value)),
               LoadView(state, retry: context.read<ProjectsCubit>().load, skeleton: const Skeleton(height: 260, count: 3),
-                  empty: const Blank(title: 'Bientôt ici', text: 'Les projets de l’association apparaîtront dès leur publication.'),
+                  empty: const NothingYet(title: 'Bientôt ici', text: 'Les projets de l’association apparaîtront dès leur publication.', create: 'Publier un projet', type: 'projects'),
                   builder: (projects) => Column(children: [
                         for (final (index, project) in projects.where((project) => _stage == null || project.stage == _stage).indexed) Padding(key: ValueKey(project.id), padding: const EdgeInsets.only(bottom: Gap.xxl), child: Reveal(index: index, child: ProjectCard(project))),
                       ])),
@@ -39,6 +39,24 @@ class _ProjectsPageState extends State<ProjectsPage> {
           },
         ),
       );
+}
+
+/// An empty list leads somewhere: the team writes the first one, everyone else sees what ADP does.
+class NothingYet extends StatelessWidget {
+  const NothingYet({super.key, required this.title, required this.text, required this.create, required this.type});
+  final String title, text, create, type;
+  @override
+  Widget build(BuildContext context) {
+    final isTeam = context.watch<SessionCubit>().state.user?.isTeam ?? false;
+    return Blank(title: title, text: text, action: isTeam ? create : 'Découvrir ce que fait ADP', onAction: () => isTeam ? writeNew(context, type) : context.push('/adp'));
+  }
+}
+
+/// Opens an empty page to write on, then shows the result everywhere.
+Future<void> writeNew(BuildContext context, String type) async {
+  final Future<void> Function() reload = switch (type) { 'news' => context.read<NewsCubit>().load, 'projects' => context.read<ProjectsCubit>().load, _ => context.read<EventsCubit>().load };
+  await context.push('/studio/$type/edit');
+  await reload();
 }
 
 /// "Tout" and one chip per value. Choosing the selected chip again shows everything.

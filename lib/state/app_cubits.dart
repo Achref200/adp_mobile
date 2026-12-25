@@ -122,6 +122,13 @@ class InboxCubit extends LoadCubit<List<Notice>> {
   void clear() => emit(const Loaded());
 }
 
+/// What waits for an administrator. Shared by the home page, the bar and the « Gérer » tab.
+class OverviewCubit extends LoadCubit<Json> {
+  OverviewCubit(AdpApi api) : super.direct(api.overview);
+  static int waiting(Json? data) => [for (final key in const ['membershipsToReview', 'contentToReview', 'reports', 'messages']) data?[key] as int? ?? 0].fold(0, (sum, count) => sum + count);
+  void clear() => emit(const Loaded());
+}
+
 class MemberState {
   const MemberState({this.membership, this.pass, this.known = false, this.error});
   final Membership? membership;

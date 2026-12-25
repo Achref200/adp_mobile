@@ -72,10 +72,10 @@ it then asks HelloAsso itself whether the payment is real, so a forged one does 
 
 ## 6. Test
 
-- [ ] **Profil → Administration** no longer lists HelloAsso under what is not configured, and shows test mode while in the sandbox
+- [ ] The **Gérer** tab no longer lists HelloAsso under what is not configured, and shows test mode while in the sandbox
 - [ ] Donation without an account: pay, come back, the app says it is confirmed
 - [ ] Donation cancelled on the HelloAsso page: the app says nothing was paid
-- [ ] Membership: apply, pay, then approve it in **Administration → Adhésions**. The e-Pass appears
+- [ ] Membership: apply, pay, then approve it in **Gérer → Adhésions**. The e-Pass appears
 - [ ] The same amounts appear in the HelloAsso back office
 - [ ] After switching to `production` and redeploying: one real donation of 1 €
 
@@ -101,5 +101,5 @@ The length is `MEMBERSHIP_MONTHS`.
 | « HelloAsso n'autorise pas encore l'association à encaisser » | account not verified | step 1 |
 | « HelloAsso a refusé la connexion de l'association » | wrong keys, or keys of the other environment | step 4 |
 | « HelloAsso n'a pas pu ouvrir le paiement » | payment refused by HelloAsso | Vercel → Logs, search `[HelloAsso]` |
-| Paid, but still waiting in the app | lost notification | Administration → **Vérifier les paiements en attente** |
+| Paid, but still waiting in the app | lost notification | Gérer → **Vérifier les paiements en attente** |
 | The HelloAsso page has expired | the link lasts 15 minutes | start again from the app: nothing was charged |

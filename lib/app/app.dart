@@ -26,6 +26,7 @@ class _AdpAppState extends State<AdpApp> {
   late final _session = SessionCubit(_api);
   late final _member = MemberCubit(_api);
   late final _inbox = InboxCubit(_api);
+  late final _overview = OverviewCubit(_api);
   late final GoRouter _router = createRouter(_session);
   late final StreamSubscription<Session> _watch;
   late final AppLifecycleListener _lifecycle;
@@ -40,17 +41,21 @@ class _AdpAppState extends State<AdpApp> {
       if (!_session.state.signedIn) return;
       _member.load();
       _inbox.load();
+      if (_session.state.user!.isAdmin) _overview.load();
     });
     _session.restore();
     Push.start(onOpen: _router.push, onReceive: _inbox.load).then((_) => _session.state.signedIn ? Push.sync(_api) : null);
   }
 
   void _personChanged(Session session) {
-    if (session.user?.id == _person) return;
-    _person = session.user?.id;
+    final user = session.user, person = user == null ? null : '${user.id} ${user.role}';
+    if (person == _person) return;
+    _person = person;
+    _overview.clear();
     _member.clear();
     _inbox.clear();
     if (_person == null) return;
+    if (user!.isAdmin) _overview.load();
     _member.load();
     _inbox.load();
     Push.sync(_api);
@@ -61,7 +66,7 @@ class _AdpAppState extends State<AdpApp> {
     _watch.cancel();
     _lifecycle.dispose();
     _router.dispose();
-    for (final cubit in [_session, _member, _inbox]) {
+    for (final cubit in [_session, _member, _inbox, _overview]) {
       cubit.close();
     }
     super.dispose();
@@ -72,7 +77,7 @@ class _AdpAppState extends State<AdpApp> {
         value: _api,
         child: MultiBlocProvider(
           providers: [
-            BlocProvider.value(value: _session), BlocProvider.value(value: _member), BlocProvider<InboxCubit>.value(value: _inbox),
+            BlocProvider.value(value: _session), BlocProvider.value(value: _member), BlocProvider<InboxCubit>.value(value: _inbox), BlocProvider<OverviewCubit>.value(value: _overview),
             BlocProvider(lazy: false, create: (_) => ConfigCubit(_api)..load()),
             BlocProvider(create: (_) => ProjectsCubit(_api)..load()), BlocProvider(create: (_) => NewsCubit(_api)..load()),
             BlocProvider(create: (_) => EventsCubit(_api)..load()), BlocProvider(create: (_) => StatsCubit(_api)..load()),

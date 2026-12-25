@@ -5,6 +5,7 @@ import 'package:adp_mobile/core/design/motion.dart';
 import 'package:adp_mobile/core/design/tokens.dart';
 import 'package:adp_mobile/core/format.dart';
 import 'package:adp_mobile/data/models.dart';
+import 'package:adp_mobile/features/events/events_page.dart';
 import 'package:adp_mobile/features/news/share.dart';
 import 'package:adp_mobile/features/projects/projects_page.dart';
 import 'package:adp_mobile/state/app_cubits.dart';
@@ -21,16 +22,20 @@ class NewsPage extends StatefulWidget {
 
 class _NewsPageState extends State<NewsPage> {
   String? _category;
+  bool _agenda = false;
   @override
   Widget build(BuildContext context) => Scaffold(
-        extendBodyBehindAppBar: true, appBar: AdpBar(large: true, title: const Text('Actualités'), actions: [TextButton.icon(onPressed: () => context.push('/events'), icon: const Icon(Icons.event_outlined, size: 20), label: const Text('Agenda')), const SizedBox(width: Gap.s)]),
+        extendBodyBehindAppBar: true, appBar: AdpBar(large: true, title: const Text('Actualités')),
         body: BlocBuilder<NewsCubit, Loaded<List<Article>>>(builder: (context, state) {
           final used = {for (final article in state.data ?? const <Article>[]) article.category};
-          return PageList(onRefresh: context.read<NewsCubit>().load, children: [
-        const PageTitle('Actualités'),
+          return PageList(onRefresh: _agenda ? context.read<EventsCubit>().load : context.read<NewsCubit>().load, children: [
+            const PageTitle('Actualités'),
+            MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: Segments(options: const {false: 'À lire', true: 'Agenda'}, value: _agenda, onChanged: (value) { Haptic.tap(); setState(() => _agenda = value); })),
+            const SizedBox(height: Gap.xl),
+            if (_agenda) const Agenda() else ...[
             if (used.length > 1) FilterRow(options: {for (final entry in newsLabels.entries) if (used.contains(entry.key)) entry.key: entry.value}, value: _category, onChanged: (value) => setState(() => _category = value)),
             LoadView(state, retry: context.read<NewsCubit>().load,
-                empty: const Blank(title: 'Pas encore d’actualité', text: 'Les nouvelles de l’association arriveront ici.'),
+                empty: const NothingYet(title: 'Pas encore d’actualité', text: 'Les nouvelles de l’association arriveront ici.', create: 'Écrire une actualité', type: 'news'),
                 builder: (articles) {
                   final shown = articles.where((article) => _category == null || article.category == _category).toList();
                   return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -38,6 +43,7 @@ class _NewsPageState extends State<NewsPage> {
                     for (final (index, article) in shown.skip(1).indexed) Padding(key: ValueKey(article.id), padding: const EdgeInsets.only(top: Gap.xl), child: Reveal(index: index + 1, child: ArticleRow(article))),
                   ]);
                 }),
+            ],
           ]);
         }),
       );

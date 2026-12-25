@@ -4,6 +4,8 @@ import 'package:adp_mobile/core/design/tokens.dart';
 import 'package:adp_mobile/core/format.dart';
 import 'package:adp_mobile/data/adp_api.dart';
 import 'package:adp_mobile/data/models.dart';
+import 'package:adp_mobile/features/projects/projects_page.dart';
+import 'package:adp_mobile/state/app_cubits.dart';
 import 'package:adp_mobile/state/load_cubit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -16,13 +18,10 @@ import 'dart:convert';
 class AdminPage extends StatelessWidget {
   const AdminPage({super.key});
   @override
-  Widget build(BuildContext context) => BlocProvider(
-        create: (context) => LoadCubit<Json>.direct(context.read<AdpApi>().overview)..load(),
-        child: BlocBuilder<LoadCubit<Json>, Loaded<Json>>(builder: (context, state) {
-          final load = context.read<LoadCubit<Json>>().load;
-          return Scaffold(extendBodyBehindAppBar: true, appBar: AdpBar(leading: const CloseTo(), title: const Text('Administration')), body: PageList(onRefresh: load, children: [LoadView(state, retry: load, builder: (data) => _Body(data, load))]));
-        }),
-      );
+  Widget build(BuildContext context) => BlocBuilder<OverviewCubit, Loaded<Json>>(builder: (context, state) {
+        final load = context.read<OverviewCubit>().load;
+        return Scaffold(extendBodyBehindAppBar: true, appBar: const AdpBar(large: true, title: Text('Gérer')), body: PageList(onRefresh: load, children: [const PageTitle('Gérer'), LoadView(state, retry: load, builder: (data) => _Body(data, load))]));
+      });
 }
 
 class _Body extends StatelessWidget {
@@ -38,6 +37,8 @@ class _Body extends StatelessWidget {
         final text = csv.startsWith('\uFEFF') ? csv : '\uFEFF$csv';
         await Share.shareXFiles([XFile.fromData(Uint8List.fromList(utf8.encode(text)), mimeType: 'text/csv', name: 'adp-$kind.csv')], fileNameOverrides: ['adp-$kind.csv'], sharePositionOrigin: origin);
       });
+
+  static String? _online(int? count) => count == null ? null : count == 0 ? 'Rien en ligne pour l’instant' : '$count en ligne';
 
   @override
   Widget build(BuildContext context) {
@@ -58,21 +59,24 @@ class _Body extends StatelessWidget {
       if (features['payments'] != true) 'Paiements HelloAsso', if (features['google'] != true) 'Connexion Google', if (features['apple'] != true) 'Connexion Apple', if (features['email'] != true) 'Envoi d’e-mails', if (features['push'] != true) 'Notifications sur téléphone',
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Semantics(header: true, child: Text(waiting.isEmpty ? 'Tout est à jour' : 'À traiter', style: context.t.headlineMedium)),
-      const SizedBox(height: Gap.l),
       if (waiting.isEmpty)
-        const Note('Aucune adhésion, aucun texte ni message n’attend de réponse.', tone: Tone.good)
+        const Note('Aucune adhésion, aucun texte ni message n’attend de réponse.', title: 'Tout est à jour', tone: Tone.good)
       else
         Group(children: [for (final (number, one, many, icon, path) in waiting) ActionRow(plural(number, one, many), icon: icon, onTap: () => open(path))]),
       if (count('paymentAlerts') > 0) ...[
         const SizedBox(height: Gap.l),
         Note('${plural(count('paymentAlerts'), 'message')} de HelloAsso à vérifier.', tone: Tone.warn),
       ],
-      const SectionTitle('Gérer'),
+      SectionTitle('Publier', action: 'Tout le contenu', onAction: () => open('/studio')),
+      Group(children: [
+        ActionRow('Écrire une actualité', detail: _online(context.watch<NewsCubit>().state.data?.length), icon: Icons.article_outlined, onTap: () => writeNew(context, 'news').then((_) => reload())),
+        ActionRow('Présenter un projet', detail: _online(context.watch<ProjectsCubit>().state.data?.length), icon: Icons.spa_outlined, onTap: () => writeNew(context, 'projects').then((_) => reload())),
+        ActionRow('Annoncer un événement', detail: _online(context.watch<EventsCubit>().state.data?.length), icon: Icons.event_outlined, onTap: () => writeNew(context, 'events').then((_) => reload())),
+      ]),
+      const SectionTitle('Suivre'),
       Group(children: [
         ActionRow('Adhésions', detail: count('membershipsUnpaid') == 0 ? null : '${plural(count('membershipsUnpaid'), 'demande')} en attente de cotisation', icon: Icons.card_membership_rounded, onTap: () => open('/admin/memberships')),
         ActionRow('Comptes et rôles', icon: Icons.people_outline_rounded, onTap: () => open('/admin/people')),
-        ActionRow('Actualités, projets, événements', icon: Icons.edit_note_rounded, onTap: () => open('/studio')),
         ActionRow('Messages reçus', icon: Icons.inbox_outlined, onTap: () => open('/admin/messages')),
         ActionRow('Signalements', icon: Icons.flag_outlined, onTap: () => open('/admin/reports')),
       ]),
