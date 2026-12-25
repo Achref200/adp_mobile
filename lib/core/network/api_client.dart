@@ -16,7 +16,8 @@ class ApiClient {
   ApiClient(this.store, {Dio? dio}) : _dio = dio ?? Dio(BaseOptions(baseUrl: baseUrl, connectTimeout: const Duration(seconds: 12), receiveTimeout: const Duration(seconds: 25)));
 
   /// Same address as the page on the web; given at build time for the phones.
-  static const baseUrl = String.fromEnvironment('ADP_API_URL', defaultValue: kIsWeb ? '' : 'http://10.0.2.2:8080');
+  /// The website always talks to the server it came from. Only the phone apps need an address.
+  static const baseUrl = kIsWeb ? '' : String.fromEnvironment('ADP_API_URL', defaultValue: 'http://10.0.2.2:8080');
   static String resolve(String url) => url.startsWith('/') ? '$baseUrl$url' : url;
 
   final SecureSessionStore store;
