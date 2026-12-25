@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { Pool } from 'pg';
 import { env, isProduction } from './env.js';
-import { SCHEMA_SQL } from './schema.js';
+import { RETIRE_EXAMPLES_SQL, SCHEMA_SQL } from './schema.js';
 
 export interface QueryResult<T = any> { rows: T[]; rowCount: number }
 export interface Queryable { query<T = any>(sql: string, params?: any[]): Promise<QueryResult<T>> }
@@ -17,7 +17,7 @@ interface Engine extends Queryable {
  * each of them made them wait for one another.
  */
 export async function ensureSchema(pool: Pick<Pool, 'connect'>): Promise<boolean> {
-  const version = createHash('sha256').update(SCHEMA_SQL).digest('hex');
+  const version = createHash('sha256').update(SCHEMA_SQL + RETIRE_EXAMPLES_SQL).digest('hex');
   const client = await pool.connect();
   const upToDate = async () => {
     const { rows: [known] } = await client.query("SELECT to_regclass('public.schema_version') IS NOT NULL AS present");
@@ -30,6 +30,7 @@ export async function ensureSchema(pool: Pick<Pool, 'connect'>): Promise<boolean
     const apply = !(await upToDate()); // Another server may have done it while this one waited.
     if (apply) {
       await client.query(SCHEMA_SQL);
+      await client.query(RETIRE_EXAMPLES_SQL);
       await client.query('CREATE TABLE IF NOT EXISTS public.schema_version (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');
       await client.query('INSERT INTO public.schema_version (version) VALUES ($1) ON CONFLICT DO NOTHING', [version]);
     }

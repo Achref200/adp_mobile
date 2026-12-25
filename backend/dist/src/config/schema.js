@@ -1,4 +1,23 @@
 /**
+ * Older versions put example accounts (their password is public) and invented content in the live database.
+ * Closes the accounts and turns the content back into drafts, once. Nothing is deleted; `detail` says what was changed.
+ */
+export const RETIRE_EXAMPLES_SQL = String.raw `
+CREATE TABLE IF NOT EXISTS public.one_time_changes (name TEXT PRIMARY KEY, detail JSONB NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+DO $$ DECLARE t TEXT; ids JSONB; done JSONB := '{}'::jsonb; BEGIN
+  IF EXISTS (SELECT 1 FROM public.one_time_changes WHERE name = 'retire-examples') THEN RETURN; END IF;
+  WITH changed AS (UPDATE users SET deleted_at = NOW() WHERE id::text LIKE '00000000-0000-4000-8000-%' AND email LIKE '%@diaspora.tn' AND deleted_at IS NULL RETURNING id)
+    SELECT COALESCE(jsonb_agg(id), '[]'::jsonb) INTO ids FROM changed;
+  UPDATE refresh_tokens SET revoked_at = NOW() WHERE revoked_at IS NULL AND ids ? user_id::text;
+  done := jsonb_build_object('users', ids);
+  FOREACH t IN ARRAY ARRAY['projects','news','events'] LOOP
+    EXECUTE format('WITH changed AS (UPDATE %I SET status = ''draft'', published = FALSE WHERE id::text LIKE ''00000000-0000-4000-8000-%%'' AND status = ''published'' RETURNING id) SELECT COALESCE(jsonb_agg(id), ''[]''::jsonb) FROM changed', t) INTO ids;
+    done := done || jsonb_build_object(t, ids);
+  END LOOP;
+  INSERT INTO public.one_time_changes (name, detail) VALUES ('retire-examples', done);
+END $$;
+`;
+/**
  * The only definition of the database, for production and for the embedded
  * development database. It runs at start-up, so every statement must be safe to
  * repeat and must keep existing rows.

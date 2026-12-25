@@ -30,7 +30,7 @@ export async function contentRoutes(app: FastifyInstance): Promise<void> {
 
   app.get('/stats', async () => {
     const { rows } = await db.query(
-      `SELECT (SELECT COUNT(DISTINCT user_id)::int FROM memberships WHERE status = 'active' AND expires_at >= CURRENT_DATE) AS members,
+      `SELECT (SELECT COUNT(DISTINCT m.user_id)::int FROM memberships m JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL WHERE m.status = 'active' AND m.expires_at >= CURRENT_DATE) AS members,
               (SELECT COUNT(*)::int FROM projects WHERE status = 'published' AND stage = 'ongoing') AS "activeProjects",
               (SELECT COUNT(DISTINCT LOWER(country))::int FROM users WHERE deleted_at IS NULL AND country NOT IN ('', '-', '—')) AS countries`);
     return rows[0];
