@@ -37,6 +37,17 @@ export async function ensureSchema(pool) {
         client.release();
     }
 }
+/**
+ * Names the first administrator before Google or Apple sign-in exists. A password account does not prove who owns the
+ * address, so the account's own invitation code must match too. Does nothing once there is an administrator.
+ */
+export async function nameFirstAdmin(source, emails, code) {
+    if (!code || !emails.length)
+        return false;
+    const { rows } = await source.query(`UPDATE users SET role = 'admin' WHERE email = ANY($1) AND referral_code = $2 AND deleted_at IS NULL
+     AND NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin' AND deleted_at IS NULL) RETURNING id`, [emails, code]);
+    return rows.length > 0;
+}
 async function createPostgres(url) {
     // The timeout has to exceed Neon's cold start (2 to 10 s).
     const pool = new Pool({ connectionString: url, connectionTimeoutMillis: 10_000, max: 5 });
@@ -107,6 +118,8 @@ async function start() {
             throw new Error('DATABASE_URL is required in production.');
         ready = await createEmbedded(env.LOCAL_DATABASE_DIR);
     }
+    if (await nameFirstAdmin(ready, env.ADMIN_EMAILS, env.FIRST_ADMIN_CODE))
+        console.log('[Database] The first administrator is named.');
     if (env.SEED_EXAMPLES && !isProduction) {
         const { seedExamples } = await import('./seed.js');
         await seedExamples(ready);

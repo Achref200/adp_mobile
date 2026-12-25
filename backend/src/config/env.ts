@@ -56,6 +56,7 @@ const envSchema = z.object({
 
   /** Accounts promoted to admin at Google or Apple sign-in (the e-mail is verified there). */
   ADMIN_EMAILS: list,
+  FIRST_ADMIN_CODE: optional(z.string().trim().toUpperCase().length(6)),
 
   SMTP_HOST: optional(z.string()),
   SMTP_PORT: z.coerce.number().int().default(587),

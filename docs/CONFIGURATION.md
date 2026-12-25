@@ -22,6 +22,7 @@ Never put a HelloAsso, Apple or Firebase *secret* in `config/app.json`: anything
 | `APP_ORIGIN` | `https://app.djerbaproject.fr` (first = public address used in shared links, invitations and the e-Pass) |
 | `PUBLIC_API_URL` | `https://app.djerbaproject.fr` |
 | `ADMIN_EMAILS` | the president's e-mail. That person becomes administrator at their first Google or Apple sign-in |
+| `FIRST_ADMIN_CODE` | only without Google or Apple: the six-character invitation code of the account whose e-mail is in `ADMIN_EMAILS`. It becomes administrator if there is none yet. Remove it afterwards |
 | `CONTACT_EMAIL`, `CONTACT_PHONE` | shown in the app; messages are also sent to the e-mail |
 
 To create a random text:

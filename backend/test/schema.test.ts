@@ -45,3 +45,22 @@ test('old example accounts and content are hidden once, and real ones are left a
   assert.deepEqual((await state()).news, [demo, real]);
   await lite.close();
 });
+
+test('the first administrator needs the right address and the right code, once', async () => {
+  const { nameFirstAdmin } = await import('../src/config/database.js');
+  const { SCHEMA_SQL } = await import('../src/config/schema.js');
+  const lite = new PGlite('memory://');
+  await lite.exec(SCHEMA_SQL);
+  for (const [email, code] of [['a@example.org', 'AAA222'], ['b@example.org', 'BBB333']])
+    await lite.query("INSERT INTO users (email, first_name, last_name, country, password_hash, referral_code) VALUES ($1, 'x', 'x', 'x', 'x', $2)", [email, code]);
+  const admins = async () => (await lite.query<{ email: string }>("SELECT email FROM users WHERE role = 'admin'")).rows.map((row) => row.email);
+  const source = lite as any, listed = ['a@example.org'];
+  assert.equal(await nameFirstAdmin(source, listed, undefined), false);
+  assert.equal(await nameFirstAdmin(source, listed, 'BBB333'), false);
+  assert.equal(await nameFirstAdmin(source, [], 'AAA222'), false);
+  assert.deepEqual(await admins(), []);
+  assert.equal(await nameFirstAdmin(source, listed, 'AAA222'), true);
+  assert.equal(await nameFirstAdmin(source, ['b@example.org'], 'BBB333'), false);
+  assert.deepEqual(await admins(), ['a@example.org']);
+  await lite.close();
+});
